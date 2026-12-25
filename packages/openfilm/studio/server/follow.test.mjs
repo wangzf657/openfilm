@@ -9,7 +9,9 @@ import { followed, followSize } from './follow.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'of-follow-'));
 mkdirSync(join(root, 'media'));
-after(() => rmSync(root, { recursive: true, force: true }));
+/* the retries: a worker just terminated may leave its ffmpeg holding the last file a moment longer (Windows keeps the
+   unlink waiting while any handle is open) */
+after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const W = 640, H = 360, FPS = 25;
 /* a patterned square that goes over a patterned ground: its middle in px at a second */

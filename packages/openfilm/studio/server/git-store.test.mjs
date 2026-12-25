@@ -172,10 +172,10 @@ for (const format of ['sha1', 'sha256']) {
     assert.deepEqual(listed.sort(), files.map(([p]) => p).sort());
     assert.equal(text(dir, ['reflog', '--format=%gs', 'main']), 'named: 第二版\nnamed: The first');
     assert.equal(text(dir, ['rev-parse', 'HEAD@{1}']), first);
-    /* the same tree git makes of the same files */
-    const index = join(dir, 'scratch-index');
-    git(dir, ['update-index', '-z', '--index-info'], { input: files.map(([p, f]) => `${f.mode} ${f.oid}\t${p}\0`).join(''), env: { GIT_INDEX_FILE: index } });
-    assert.equal(text(dir, ['write-tree'], { env: { GIT_INDEX_FILE: index } }), tree);
+    /* the same tree git makes of the same files — by mktree, not by the index: on Windows an absolute GIT_INDEX_FILE
+       is lost by Git for Windows' path juggling (write-tree then sees no index), and this git refuses to index a name
+       with a line in it even with -z, while mktree takes every name */
+    assert.equal(text(dir, ['mktree', '-z'], { input: files.map(([p, f]) => `${f.mode} blob ${f.oid}\t${p}\0`).join('') }), tree);
 
     /* many at once: one pack, which git reads, checks and takes into its own */
     const many = Array.from({ length: 400 }, (_, i) => ({ type: 'blob', data: i % 7 ? Buffer.from(`file ${i}\n`.repeat(i)) : randomBytes(i * 40) }));

@@ -14,7 +14,7 @@
  */
 import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
-import { basename, extname, join } from 'node:path';
+import { basename, extname } from 'node:path';
 import { findsOf, plainAddress, videoAddress } from '../../src/page-finds.mjs';
 import { clipKind } from '../../src/media-kind.mjs';
 import { FIRST_FOLDERS } from '../../src/i18n/page-keep.mjs';
@@ -205,6 +205,9 @@ async function pictureAt({ url, or, page }, signal) {
  */
 export async function takeFromWeb(lib, into, { kind, url, or, name, page, site = '', by = '', length }, { signal, bytes }) {
   const called = nameFor(name) || nameFor(site) || 'web';
+  /* the library's rel paths always go by '/', never the platform separator (keptAt splits on '/'; a '\' would be
+     cleaned away as an illegal character on Windows and the folder would merge into the file's name) */
+  const place = into ? `${into}/` : '';
   /** @type {string} */ let landed;
   let file = url;
   if (kind === 'shot' && !bytes) throw new HttpError(400, 'A picture of a page is sent with it.');
@@ -212,12 +215,12 @@ export async function takeFromWeb(lib, into, { kind, url, or, name, page, site =
     const { type, res, url: at } = await askPublic(url, { signal, accept: '*/*', ...(page ? { page } : {}) });
     const is = fileAt(at, type, res);
     if (!is || Number(res.headers.get('content-length')) > FILE_MAX) { await res.body?.cancel(); throw new HttpError(502, 'There is no file to keep there.'); }
-    landed = await importLibraryFile(lib, join(into, extname(called) ? called : `${called}${extname(is.name)}`), Readable.fromWeb(/** @type {any} */ (res.body)));
+    landed = await importLibraryFile(lib, `${place}${extname(called) ? called : `${called}${extname(is.name)}`}`, Readable.fromWeb(/** @type {any} */ (res.body)));
   } else {
     const got = bytes ? { bytes, end: endOf(bytes), at: url } : await pictureAt({ url, ...(or ? { or } : {}), ...(page ? { page } : {}) }, signal);
     if (!got.end) throw new HttpError(502, 'it is not a picture.');
     file = got.at;
-    landed = await importLibraryFile(lib, join(into, `${called}${got.end}`), Readable.from([got.bytes]));
+    landed = await importLibraryFile(lib, `${place}${called}${got.end}`, Readable.from([got.bytes]));
   }
   const path = libraryPath(landed);
   await markSource(readable(lib, landed), { file: kind === 'shot' ? page ?? url : file, page: page ?? '' }).catch(() => {});
