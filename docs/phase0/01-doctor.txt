@@ -1,0 +1,18 @@
+OpenFilm doctor
+
+✓ OpenFilm    0.5.8 (a source checkout; run as openfilm)
+✓ System      Windows 11 Home China 10.0.26300 (win32, x64)
+✓ Node        v24.16.0 (D:\Program Files\nodejs\node.exe)
+✓ Run by      Claude Code (CLAUDE_CODE_SESSION_ID, CLAUDE_PROJECT_DIR, CLAUDE_SESSION_ID)
+✓ Studio      not running (`openfilm open` starts it)
+✓ ffmpeg      9.0.2-full_build-www.gyan.dev
+✓ ffprobe     9.0.2-full_build-www.gyan.dev
+✓ Hardware    ffmpeg encodes with h264_nvenc, hevc_nvenc; decodes with cuda
+✗ Browser     not downloaded yet
+✓ Data        ~\.openfilm
+✓ Projects    D:\ProgramData\Videos\OpenFilm\Projects (not made yet), 873 GB free
+✓ Film files  0 kB in 0 projects' .openfilm folders
+✓ Network     npm reachable
+
+To fix:
+  Browser: `openfilm open` downloads it (about 100 MB, once)

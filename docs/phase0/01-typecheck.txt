@@ -1,0 +1,16 @@
+plugins/openrouter typecheck$ tsc -p .
+plugins/nasa typecheck: Done
+plugins/pexels typecheck$ tsc -p .
+plugins/openai typecheck: Done
+plugins/pixabay typecheck$ tsc -p .
+plugins/pexels typecheck: Done
+plugins/tavily typecheck$ tsc -p .
+plugins/openrouter typecheck: Done
+plugins/volcengine typecheck$ tsc -p .
+plugins/pixabay typecheck: Done
+plugins/wikimedia-commons typecheck$ tsc -p .
+plugins/tavily typecheck: Done
+plugins/volcengine typecheck: Done
+plugins/wikimedia-commons typecheck: Done
+plugins/film typecheck: Done
+exit=0
