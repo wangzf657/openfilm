@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "web-host",
+  "description": "OpenFilm 的 Web 宿主接口：浏览器里的外壳页面经它读写会话记录、草稿与附件，并把对话回合转给 Python 智能体服务。桌面主进程的替代（docs/superpowers 总计划 3.3）。",
+  "author": {
+    "name": "OpenFilm",
+    "url": "https://openfilm.dev"
+  },
+  "license": "MIT",
+  "extensions": {
+    "dev.openfilm": {
+      "order": 2,
+      "on": true,
+      "title": {
+        "zh-CN": "Web 宿主",
+        "en": "Web host"
+      },
+      "summary": {
+        "zh-CN": "浏览器里的外壳页面与宿主服务之间的接口：会话、草稿、附件、回合转发。",
+        "en": "The host API the shell page in a browser talks to: conversations, drafts, attachments, agent turns."
+      }
+    }
+  }
+}

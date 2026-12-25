@@ -132,6 +132,15 @@ importers:
         specifier: ^5.0.14
         version: 5.0.15(@types/react@19.3.0)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
 
+  apps/web-host:
+    dependencies:
+      diff:
+        specifier: 9.0.0
+        version: 9.0.0
+      openfilm:
+        specifier: workspace:*
+        version: link:../../packages/openfilm
+
   e2e:
     devDependencies:
       '@openfilm/canvas':
@@ -784,6 +793,18 @@ importers:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
+
+  plugins/web-host:
+    devDependencies:
+      '@openfilm/web-host':
+        specifier: workspace:*
+        version: link:../../apps/web-host
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+      openfilm:
+        specifier: workspace:*
+        version: link:../../packages/openfilm
 
   plugins/wikimedia-commons:
     devDependencies:

@@ -1,0 +1,17 @@
+{
+  "name": "@openfilm/web-host",
+  "private": true,
+  "type": "module",
+  "description": "OpenFilm 的 Web 宿主服务：启动 Studio（上游原样），把桌面主进程给页面的能力接到浏览器（docs/superpowers 总计划 3.1）。lib/ 里是从桌面端原样移植的模块，由 plugins/web-host 的路由调用。",
+  "scripts": {
+    "proto": "node proto.mjs",
+    "start": "node start.mjs"
+  },
+  "dependencies": {
+    "diff": "9.0.0",
+    "openfilm": "workspace:*"
+  },
+  "exports": {
+    "./lib/*": "./lib/*"
+  }
+}

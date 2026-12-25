@@ -25,3 +25,6 @@ packages/openfilm/src/native-grade/openfilm-grade.exe
 !packages/openfilm/test/engine/vendor/*/dist/
 # the built-in plugins a built package carries (scripts/bundle-plugins.mjs), made while it is packed
 packages/openfilm/plugins/
+
+# the Python agent service’s virtual environment (apps/agent, made by uv)
+.venv/

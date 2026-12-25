@@ -1,0 +1,17 @@
+{
+  "name": "@openfilm/web-host-plugin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 *.test.mjs"
+  },
+  "peerDependencies": {
+    "openfilm": "workspace:*",
+    "@openfilm/web-host": "workspace:*"
+  },
+  "devDependencies": {
+    "@openfilm/web-host": "workspace:*",
+    "@types/node": "^22.20.5",
+    "openfilm": "workspace:*"
+  }
+}
