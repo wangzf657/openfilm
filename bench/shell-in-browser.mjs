@@ -3,7 +3,7 @@
  * 用法：node bench/shell-in-browser.mjs "<带密钥的地址>" [截图路径]
  */
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
+import { chromium } from '../e2e/node_modules/playwright-core/index.mjs';
 
 const [, , address, shot = 'docs/phase0/03-shell.png'] = process.argv;
 if (!address) { console.error('usage: node bench/shell-in-browser.mjs <address> [screenshot]'); process.exit(2); }

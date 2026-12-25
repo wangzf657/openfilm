@@ -18,7 +18,7 @@ import { promisify } from 'node:util';
 import { studioHomeDir } from 'openfilm/kernel/locations';
 import { HttpError, listProjects, moveToTrash, readJson, sharedHome } from 'openfilm/plugin-server';
 import { createChatDrafts } from '@openfilm/web-host/lib/chat-drafts.mjs';
-import { changes, dropHold, holdDir, snapshot } from '@openfilm/web-host/lib/file-changes.mjs';
+import { changes, dropHold, holdDir, ownChanges, snapshot, turnBefore } from '@openfilm/web-host/lib/file-changes.mjs';
 import {
   deleteConversation, describePaths, flushRunningTurn, keepSessions, loadChat, readLog, readSessions,
   saveAttachment, saveRefImage, saveRunningTurn, saveTurn, unsavedTurns,
@@ -36,8 +36,7 @@ const TOKEN = () => process.env.AGENT_TOKEN ?? '';
 async function projectFolder(path) {
   if (typeof path !== 'string' || !path) throw new HttpError(400, 'which project?');
   const want = resolve(path);
-  const { projects } = await listProjects();
-  const found = projects.find((p) => resolve(p.path) === want);
+  const found = (await listProjects()).find((p) => resolve(p.path) === want);
   if (!found) throw new HttpError(403, 'not a project of Studio’s');
   return want;
 }
@@ -46,6 +45,11 @@ export default (studio) => {
   const drafts = createChatDrafts(DRAFTS_DIR(), { onError: (code) => studio.log.warn('chat drafts:', code) });
   /** 每个进行中回合的快照（桌面端 chat-ipc.mjs 同款：回合开始时留底，结束时算变更）。 */
   const snapshots = new Map();
+  /** 改动已交给 Studio 做记录的最近几个回合，等垫片把“它自己的改动”问回来（own-changes）。 */
+  const settled = new Map();
+  /** 每边各留几个回合的底（桌面端 chat-ipc.mjs 同款）。 */
+  const SNAPSHOTS_MAX = 12;
+  const forget = (kept, turnId) => { void dropHold(kept.get(turnId)?.hold ?? null); kept.delete(turnId); };
 
   /** 解析请求体（回合转写的快照可能到几十 MB：整份对话记录每几秒存一次）。 */
   const body = async (req) => /** @type {any} */ (await readJson(req, 64 << 20));
@@ -136,7 +140,14 @@ export default (studio) => {
       return asked.data === undefined || drafts.write(id, asked.sessionId, asked.data);
     },
 
-    /* ── 文件变更（桌面端 desktop:chat:snapshot / changes / undo；file-changes.mjs）── */
+    /* ── 文件变更（桌面端 desktop:chat:snapshot / changes / undo；file-changes.mjs）──
+       “撤销”的记录在 Studio 的回合历史里（history/turns 路由），那把锁只有 Studio 自己开：
+       插件口拿不到 Studio 的密钥。所以快照与差异在这里（文件在磁盘上），而 start/keep/undo
+       由外壳垫片（同源、带着 Studio 自己给页面的密钥）去调 Studio 的路由：
+         snapshot → 插件留底 + 垫片调 /history/turns/<turn>/start
+         changes  → 插件算改动与 before 标记 + 垫片把 before 交给 /history/turns/<turn>（keep）
+         own-changes → 插件按 Studio 说的“它自己的改动”收窄 + 垫片标 undoable
+         undo     → 垫片直接调 /history/turns/<turn>/undo                                              */
     'POST /chat/snapshot': async ({ req }) => {
       const asked = await body(req);
       const dir = await projectFolder(asked.project);
@@ -153,11 +164,33 @@ export default (studio) => {
       snapshots.delete(turnId);
       if (!kept || kept.dir !== dir) { await dropHold(kept?.hold ?? null); return null; }
       const found = await changes(dir, kept.taken);
-      /* “撤销”要走 Studio 的回合历史（上游 history/turns 路由），插件口暂时够不着：先如实不标 undoable（W2-4 补） */
-      await dropHold(kept.hold);
-      return found;
+      if (!found.files.length || found.cut) { await dropHold(kept.hold); return { ...found, before: [] }; }
+      /* 文件被拿去 Studio 做撤销记录（keepTurn）：文本进 hold 目录（Studio 按同名读），其余只交标记 */
+      const before = await turnBefore(kept.taken, kept.hold, found.files);
+      settled.set(turnId, kept);
+      while (settled.size > SNAPSHOTS_MAX) forget(settled, settled.keys().next().value);
+      return { ...found, before };
     },
-    'POST /chat/undo': async () => ({ ok: false, code: 'gone' }),
+    'POST /chat/own-changes': async ({ req }) => {
+      const asked = await body(req);
+      const turnId = String(asked.turnId);
+      const kept = settled.get(turnId);
+      if (!kept) return null;
+      const found = await changes(kept.dir, kept.taken).catch(() => null);
+      if (!found) return null;
+      const done = ownChanges(found, asked.own, kept.taken);
+      return { files: done.files, cut: done.cut };
+    },
+    'POST /chat/undo': async ({ req }) => {
+      const asked = await body(req);
+      const dir = await projectFolder(asked.project);
+      const turnId = String(asked.turnId);
+      if (!turnId) throw new HttpError(400, 'which turn?');
+      forget(settled, turnId);
+      /* 撤销本身由 Studio 执行（它的历史合并）：垫片直接调 /history/turns/<turn>/undo。插件只负责放手里的底 */
+      await dropHold(null);
+      return { ok: true };
+    },
 
     /* ── 一回合：转发给 Python 智能体服务；事件流（NDJSON）原样送回页面 ─────────── */
     'POST /turns': async ({ req, res }) => {

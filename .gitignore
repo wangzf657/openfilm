@@ -28,3 +28,6 @@ packages/openfilm/plugins/
 
 # the Python agent service’s virtual environment (apps/agent, made by uv)
 .venv/
+
+# Python bytecode
+__pycache__/

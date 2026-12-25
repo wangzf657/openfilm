@@ -9,15 +9,40 @@
   "license": "MIT",
   "extensions": {
     "dev.openfilm": {
-      "order": 2,
+      "order": 120,
       "on": true,
       "title": {
+        "en": "Web host",
         "zh-CN": "Web 宿主",
-        "en": "Web host"
+        "ja": "Webホスト",
+        "ko": "웹 호스트",
+        "es": "Anfitrión web"
       },
       "summary": {
-        "zh-CN": "浏览器里的外壳页面与宿主服务之间的接口：会话、草稿、附件、回合转发。",
-        "en": "The host API the shell page in a browser talks to: conversations, drafts, attachments, agent turns."
+        "en": "The host behind OpenFilm in a browser: conversations, drafts, attachments, and the agent's turns.",
+        "zh-CN": "浏览器里 OpenFilm 背后的宿主：会话、草稿、附件，以及智能体的对话回合。",
+        "ja": "ブラウザで OpenFilm を支えるホスト：会話、下書き、添付、エージェントのターン。",
+        "ko": "브라우저에서 OpenFilm을 받쳐주는 호스트: 대화, 초안, 첨부, 에이전트 턴.",
+        "es": "El anfitrión de OpenFilm en el navegador: conversaciones, borradores, adjuntos y turnos del agente."
+      },
+      "details": {
+        "en": "What the desktop app does for its page, done by a small service on this computer instead: the conversations and their drafts and attachments live where they always did, and a turn of the chat is answered by OpenFilm's own agent (Python, deepagents) running the openfilm commands in the project.\nTurn it off and the browser edition keeps the editor, without the chat's memory or its agent.",
+        "zh-CN": "桌面应用为页面做的事，改由这台机器上的一个小服务来做：会话、草稿与附件仍放在原来的地方，聊天的一回合由 OpenFilm 自带的智能体（Python，deepagents）在项目里执行 openfilm 命令来回答。\n把它关掉，浏览器版仍然能编辑，只是聊天没有记忆、也没有智能体。",
+        "ja": "デスクトップアプリがページのためにしていたことを、この機械の小さなサービスが代わりにします：会話・下書き・添付は今までどおりの場所にあり、チャットのターンは OpenFilm 自身のエージェント（Python，deepagents）がプロジェクトで openfilm コマンドを実行して答えます。\nオフにしてもブラウザ版は編集できますが、チャットの記憶とエージェントはなくなります。",
+        "ko": "데스크톱 앱이 페이지를 위해 하던 일을 이 컴퓨터의 작은 서비스가 대신합니다: 대화·초안·첨부는 원래 자리에 있고, 채팅의 턴은 OpenFilm 자체 에이전트(Python, deepagents)가 프로젝트에서 openfilm 명령을 실행해 답합니다.\n끄면 브라우저판은 편집이 되지만 채팅의 기억과 에이전트는 없습니다.",
+        "es": "Lo que la aplicación de escritorio hacía por su página lo hace un servicio pequeño de esta máquina: las conversaciones, los borradores y los adjuntos viven donde siempre, y cada turno del chat lo responde el agente propio de OpenFilm (Python, deepagents) ejecutando comandos de openfilm en el proyecto.\nSi lo apagas, la edición en el navegador sigue editando, sin la memoria del chat ni su agente."
+      },
+      "about": "the browser host: conversations, drafts, attachments, agent turns",
+      "category": "tool",
+      "difficulty": 1,
+      "ease": 5,
+      "cost": "free",
+      "audience": {
+        "en": "Everyone who runs OpenFilm in a browser",
+        "zh-CN": "在浏览器里使用 OpenFilm 的人",
+        "ja": "ブラウザで OpenFilm を使う人",
+        "ko": "브라우저에서 OpenFilm을 쓰는 사람",
+        "es": "Quien use OpenFilm en el navegador"
       }
     }
   }

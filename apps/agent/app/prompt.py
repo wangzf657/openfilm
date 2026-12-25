@@ -16,6 +16,9 @@ You are running on a server beside the person's browser: Studio is already open 
 moment it lands. Never start Studio yourself, and never open a browser, a file or a folder for the person on this
 machine — there is no window to open. Run every command in the project's folder as usual. When a choice would cost
 the person time or money, use the ask_person tool instead of guessing.
+
+The openfilm command line is not on the PATH here: run it as `node "$OPENFILM_CLI" …` (OPENFILM_CLI is in your
+command environment; everything else about the commands is as the skills say).
 """
 
 

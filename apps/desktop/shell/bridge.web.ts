@@ -31,6 +31,33 @@ async function call<T = unknown>(path: string, body?: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** Studio 自己的 API，本页同源、带着它的密钥（cookie）：撤销的记录只有 Studio 能写。 */
+async function studioProjectCall(projectPath: string, suffix: string, body: unknown): Promise<unknown> {
+  const id = await projectIdOf(projectPath);
+  const res = await fetch(`/api/projects/${encodeURIComponent(id)}/history${suffix}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Studio answered ${res.status}`);
+  return res.json();
+}
+
+/** 项目路径 → Studio 的项目 id（一次列表，记住结果；列表会变，失败就再问）。 */
+let projectsKnown: Promise<Array<{ id: string; path: string }>> | null = null;
+async function projectIdOf(projectPath: string): Promise<string> {
+  const want = projectPath.replace(/[\\/]+$/, '');
+  projectsKnown ??= fetch(`/api/projects`).then((r) => r.json()).then((b) => b.projects ?? []);
+  let list = await projectsKnown;
+  let found = list.find((p) => p.path.replace(/[\\/]+$/, '') === want);
+  if (!found) {
+    projectsKnown = null;
+    projectsKnown = fetch(`/api/projects`).then((r) => r.json()).then((b) => b.projects ?? []);
+    list = await projectsKnown;
+    found = list.find((p) => p.path.replace(/[\\/]+$/, '') === want);
+  }
+  if (!found) throw new Error('not a project of Studio’s');
+  return found.id;
+}
+
 /** A value that tells its listeners when it changes. */
 function signal<T>(value: T) {
   const listeners = new Set<Listener<T>>();
@@ -310,12 +337,32 @@ const native = {
     saveAttachment: (project: string, name: string, bytes: ArrayBuffer) => call(`/chat/attachment`, { project, name, bytes: b64(bytes) }),
     describePaths: (paths: string[]) => call(`/chat/paths`, { paths }),
     unsaved: (project: string, except?: string[]) => call(`/chat/unsaved`, { project, except }),
-    snapshot: (project: string, turnId: string, recover?: boolean, session?: string) => call(`/chat/snapshot`, { project, turnId, recover, session }),
-    changes: (project: string, turnId: string, by?: { agent?: string; session?: string }) => call(`/chat/changes`, { project, turnId, ...(by ?? {}) }),
-    undo: (project: string, turnId: string) => call(`/chat/undo`, { project, turnId }),
+    /* the undo chain, the way the desktop splits it (chat-ipc.mjs): the plugin keeps the files on disk, Studio keeps
+       the record (its history merge), and this page — same origin, Studio's own key with it — carries the small
+       messages between the two */
+    snapshot: async (project: string, turnId: string, recover?: boolean, session?: string) => {
+      await call(`/chat/snapshot`, { project, turnId, recover, session });
+      await studioProjectCall(project, `/turns/${encodeURIComponent(turnId)}/start`, session ? { session } : {}).catch(() => {});
+      return { ok: true };
+    },
+    changes: async (project: string, turnId: string, by?: { agent?: string; session?: string }) => {
+      const found = await call<{ files?: unknown[]; cut?: boolean; before?: unknown[] }>(`/chat/changes`, { project, turnId });
+      if (!found || !Array.isArray(found.files) || !found.files.length || found.cut) return found as never;
+      const record = await studioProjectCall(project, `/turns/${encodeURIComponent(turnId)}`, {
+        files: found.before ?? [], ...(by?.agent ? { agent: by.agent } : {}), ...(by?.session ? { session: by.session } : {}),
+      }).catch(() => null) as { own?: unknown } | null;
+      if (!record) return found as never;
+      const done = await call<{ files: unknown[]; cut: boolean }>(`/chat/own-changes`, { project, turnId, own: record.own });
+      return { ...done, ...(done.files.length ? { undoable: true } : {}) } as never;
+    },
+    undo: async (project: string, turnId: string) => {
+      await call(`/chat/undo`, { project, turnId }).catch(() => {});
+      return studioProjectCall(project, `/turns/${encodeURIComponent(turnId)}/undo`, {}) as never;
+    },
   },
   skills: {
-    list: async () => ({ skills: [] }),
+    /* SkillListing（app-bridge.ts:212）：聊天的 `/` 菜单读 own.skills，形状必须完整 */
+    list: async () => ({ openfilm: [], own: { agent: 'openfilm', filtered: false, skills: [] }, mine: '' }),
     texts: async (_project: string, _agent: string, names: string[]) => names.map((name) => ({ name, text: '' })),
     allow: async () => ({ ok: true }),
     changed: async () => ({}),

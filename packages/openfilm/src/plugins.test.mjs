@@ -60,7 +60,7 @@ test('what Chat shows of a project is there with the libraries it plays the film
 
 test('every plugin can be off at once: no workbench is shown then', () => {
   const h = home();
-  for (const id of ['cut', 'canvas', 'avatar', 'sound', 'browser']) setPluginOn(id, false, h);
+  for (const id of ['cut', 'canvas', 'avatar', 'sound', 'browser', 'web-host']) setPluginOn(id, false, h);
   assert.deepEqual(workbenchesOn(h), []);
   assert.deepEqual(pluginStates(h).filter((p) => p.on), [], 'the libraries too: nothing on needs them');
   setPluginOn('canvas', true, h);
@@ -144,7 +144,7 @@ test('OpenFilm comes with Cut, Canvas, Avatar, Sound, Browser, the connectors, t
   const SERVICES = ['elevenlabs', 'inworld', 'cartesia', 'openai', 'google', 'fal', 'openrouter', 'volcengine', 'pexels', 'pixabay', 'brave', 'tavily', 'groq', 'azure', 'doubao', 'dashscope', 'mimo', 'keenable', 'fishaudio', 'firecrawl', 'wikimedia-commons', 'nasa', 'internet-archive'];
   /* connectors and services are each listed on their own, so in an order of their own: here what is neither, then that all of them are off */
   const reached = (/** @type {{ id: string }} */ p) => CONNECTORS.includes(p.id) || SERVICES.includes(p.id) || BY_COMMAND_LINE.includes(p.id);
-  assert.deepEqual(PLUGINS.filter((p) => !p.library && !reached(p)).map((p) => [p.id, p.on]), [['cut', true], ['canvas', true], ['avatar', true], ['screening', false], ['sound', true], ['browser', false]]);
+  assert.deepEqual(PLUGINS.filter((p) => !p.library && !reached(p)).map((p) => [p.id, p.on]), [['cut', true], ['canvas', true], ['avatar', true], ['screening', false], ['sound', true], ['browser', false], ['web-host', true]]);
   assert.deepEqual(PLUGINS.filter((p) => reached(p) && p.on).map((p) => p.id), []);
   assert.deepEqual(PLUGINS.filter((p) => p.mcpServers).map((p) => p.id), CONNECTORS, 'a connector the app connects is a plugin with MCP servers, and only one');
   assert.deepEqual(Object.fromEntries(PLUGINS.flatMap((p) => (p.commandLine ? [[p.id, p.commandLine]] : []))), COMMAND_LINES);
@@ -156,7 +156,7 @@ test('OpenFilm comes with Cut, Canvas, Avatar, Sound, Browser, the connectors, t
   /* the film's and the media's skills are their libraries': each there while a plugin on needs it */
   assert.deepEqual(coreSkills().map((skill) => [skill.name, pluginOfSkill(skill.name)]), [['film', 'film'], ['cut', 'cut'], ['media', 'media'], ['canvas', 'canvas'], ['sound', 'sound'], ['browser', 'browser'], ...[...LOCAL, ...BY_COMMAND_LINE].map((id) => [id, id])]);
   assert.deepEqual(PLUGINS.filter((p) => !reached(p)).map((p) => [p.id, p.skills, p.requires]),
-    [['film', ['film'], []], ['cut', ['cut'], ['film', 'media']], ['media', ['media'], []], ['canvas', ['canvas'], ['media']], ['avatar', [], ['media']], ['screening', [], ['film', 'media']], ['sound', ['sound'], ['film']], ['browser', ['browser'], []]]);
+    [['film', ['film'], []], ['cut', ['cut'], ['film', 'media']], ['media', ['media'], []], ['canvas', ['canvas'], ['media']], ['avatar', [], ['media']], ['screening', [], ['film', 'media']], ['sound', ['sound'], ['film']], ['browser', ['browser'], []], ['web-host', [], []]]);
   assert.deepEqual(PLUGINS.filter(reached).filter((p) => p.requires.length || p.skills.length).map((p) => [p.id, p.skills, p.requires]), [...LOCAL, ...BY_COMMAND_LINE].map((id) => [id, [id], []]));
   assert.deepEqual(PLUGINS.filter((p) => p.local).map((p) => [p.id, p.local?.app, Object.values(p.mcpServers ?? {}).map((s) => s.type)]),
     [['blender', 'Blender', ['stdio']], ['davinci-resolve', 'DaVinci Resolve Studio', ['stdio']], ['jianying', '剪映', ['stdio']]]);
@@ -274,7 +274,7 @@ test('each plugin of OpenFilm\'s own is in one category, and one made is rated, 
     }
   }
   /* by what it helps make, in the order a film is made */
-  assert.deepEqual(Object.fromEntries(PLUGINS.filter((p) => !p.library && !p.service).map((p) => [p.id, p.profile?.category])), { cut: 'edit', canvas: 'material', avatar: 'material', screening: 'edit', sound: 'sound', browser: 'tool',
+  assert.deepEqual(Object.fromEntries(PLUGINS.filter((p) => !p.library && !p.service).map((p) => [p.id, p.profile?.category])), { cut: 'edit', canvas: 'material', avatar: 'material', screening: 'edit', sound: 'sound', browser: 'tool', 'web-host': 'tool',
     dropbox: 'material', frameio: 'edit', notion: 'tool', adobe: 'picture', canva: 'picture', vimeo: 'tool', blender: 'material', 'davinci-resolve': 'picture',
     figma: 'picture', miro: 'picture', gamma: 'picture', airtable: 'tool', monday: 'tool', clickup: 'tool', linear: 'tool', atlassian: 'tool', todoist: 'tool',
     granola: 'tool', fireflies: 'tool', cloudinary: 'material', egnyte: 'material', buffer: 'tool', mux: 'tool', webflow: 'tool', wix: 'tool',
