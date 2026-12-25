@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { DESKTOP_TITLEBAR_HEIGHT, workspaceChatWidth } from '../../../packages/openfilm/studio/ui/src/lib/workspaces.ts';
 import { linkIntoPart, referenceIntoPart, referenceOutOfPart } from '../../../packages/openfilm/studio/ui/src/lib/references.ts';
 
-const bridgeSource = readFileSync(new URL('../shell/bridge.ts', import.meta.url), 'utf8');
+const bridgeSource = readFileSync(new URL('../shell/bridge.desktop.ts', import.meta.url), 'utf8');
 const apiSource = readFileSync(new URL('../../../packages/openfilm/studio/ui/src/api.ts', import.meta.url), 'utf8');
 
 // Run the real bridge and API together; only their native, DOM and network boundaries are replaced.
