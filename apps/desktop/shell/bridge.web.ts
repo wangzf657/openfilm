@@ -1,0 +1,376 @@
+/**
+ * The shell's bridge in a plain browser. The page's code (bridge.desktop.ts, unchanged) reads one thing: the preload's
+ * `window.openfilmNative`. In a browser there is no preload — this file puts a shim there instead, the same members
+ * with the app's IPC swapped for the same-origin host API (`/api/plugins/web-host/…`, served by the web-host plugin)
+ * and for what a browser can do itself. Then the desktop bridge is imported, so every page behaviour — the chat's
+ * column, the conversations, references in both directions — is the desktop's own code. 契约照搬、传输替换
+ * (docs/superpowers/plans 总计划 3.2).
+ *
+ * What a browser cannot do is answered the way Studio already expects (its own fallbacks take over):
+ * `capture` → null (a reference goes without a picture), `pickFolder` → null and `pickFiles` → [] (Studio's
+ * file-input upload), `pathForFile` → '' (its bytes are uploaded instead).
+ */
+import type { HostAgent, HostConversationEdit, HostConversationList, HostProjectConversations } from 'openfilm/studio-ui/lib/host.ts';
+
+type Listener<T> = (value: T) => void;
+type Stop = () => void;
+type Theme = 'light' | 'dark';
+
+/* ── small helpers over the same-origin host API ─────────────────────────────── */
+
+const API = '/api/plugins/web-host';
+
+async function call<T = unknown>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${API}${path}`, body === undefined ? undefined : {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const said = await res.json().catch(() => ({})) as { error?: string };
+    throw new Error(said.error ?? `host answered ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** A value that tells its listeners when it changes. */
+function signal<T>(value: T) {
+  const listeners = new Set<Listener<T>>();
+  return {
+    get: () => value,
+    set(next: T) { value = next; for (const listener of listeners) listener(next); },
+    on(listener: Listener<T>): Stop { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+}
+const events = <T,>() => signal<T>(undefined as T);
+
+/* kept where a browser keeps its own: the app's layout, theme and language, its prefs */
+const kept = {
+  read<T>(key: string, fallback: T): T {
+    try { const v = localStorage.getItem(`openfilm:${key}`); return v === null ? fallback : JSON.parse(v) as T; } catch { return fallback; }
+  },
+  write(key: string, value: unknown) {
+    try { localStorage.setItem(`openfilm:${key}`, JSON.stringify(value)); } catch { /* private mode: it just is not kept */ }
+  },
+};
+
+/* ── the app's state, as the desktop keeps it (main.mjs) ─────────────────────── */
+const LAYOUT = { chatOpen: true, chatWidth: 420, chatMin: 340, studioMin: 640 };
+let ffmpeg: unknown = null;
+const version = kept.read('version', '');
+
+const theme = signal<Theme>(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+const language = signal(document.documentElement.lang || 'zh-CN');
+new MutationObserver(() => {
+  theme.set(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  language.set(document.documentElement.lang || 'zh-CN');
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'lang'] });
+/** the person's prefs (desktop: src/main.mjs readPreferences), kept in the page */
+const prefsSignal = signal<Record<string, unknown>>(kept.read('prefs', { developer: false, changes: true } as Record<string, unknown>));
+
+/* ── the conversations of each project, as the app holds them for its tabs ───── */
+/* one page in a browser: the published list of the project shown IS the freshest one; `list` reads the record on
+   disk through the host, so a second browser tab sees what this one saved */
+const published = new Map<string, HostProjectConversations>();
+const conversationSelect = events<{ projectId: string; sessionId: string | null; message?: unknown }>();
+const conversationEditBus = events<{ projectId: string; sessionId: string; edit: HostConversationEdit }>();
+const conversationChanged = events<{ projectId: string }>();
+
+/* ── the agents: one, the app's own (the Python service), under the id 'openfilm' ── */
+const roster = [{
+  id: 'openfilm',
+  name: '助手',
+  shown: true,
+  status: 'ready',
+} as const];
+const rosterSignal = signal<readonly unknown[]>(roster);
+
+/* ── the agent sessions and their events (desktop: local-agents-ipc.mjs) ─────── */
+type AgentEvent = Record<string, unknown> & { key: string; kind: string };
+const agentEvents = new Set<Listener<AgentEvent>>();
+/** sessions opened here, by key: the thread the Python service resumes, the turn running, if any */
+const sessions = new Map<string, { thread: string; cwd: string; turn?: string }>();
+
+/**
+ * The chat's one ACP `session/update` (the shell's words are ACP's: desktop-bridge.ts `LocalAgentEvent`), as the
+ * Python service's plain events are written into it.
+ */
+function toAcpUpdate(e: Record<string, unknown>): { sessionUpdate: string } & Record<string, unknown> | null {
+  switch (e.kind) {
+    case 'text': return { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: String(e.text ?? '') } };
+    case 'thinking': return { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: String(e.text ?? '') } };
+    case 'tool_call': return {
+      sessionUpdate: 'tool_call', toolCallId: String(e.id), title: String(e.title ?? e.id), kind: String(e.tool ?? 'execute'),
+      status: 'in_progress', ...(e.input != null ? { rawInput: e.input } : {}),
+    };
+    case 'tool_result': return {
+      sessionUpdate: 'tool_call_update', toolCallId: String(e.id),
+      status: e.status === 'failed' ? 'failed' : 'completed',
+      ...(e.output != null ? { content: [{ type: 'text', text: String(e.output) }], rawOutput: { content: [{ type: 'text', text: String(e.output) }] } } : {}),
+    };
+    case 'plan': return { sessionUpdate: 'plan', entries: Array.isArray(e.entries) ? e.entries : [] };
+    case 'notice': return { sessionUpdate: 'notice', message: String(e.text ?? '') };
+    default: return null;
+  }
+}
+
+/** Reads the Python service's NDJSON event stream and tells it to the page as the shell's events. */
+async function pump(key: string, res: Response, turnId: string | null): Promise<{ ok: boolean; stopReason?: string; error?: string }> {
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  let failure: string | undefined;
+  for (;;) {
+    const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined as string | undefined }));
+    if (done) break;
+    buffer += value;
+    let at;
+    while ((at = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, at).trim();
+      buffer = buffer.slice(at + 1);
+      if (!line) continue;
+      let e: Record<string, unknown>;
+      try { e = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
+      if (e.kind === 'done' || e.kind === 'error') {
+        if (e.kind === 'error') failure = String(e.error ?? 'the agent failed');
+        continue;
+      }
+      if (e.kind === 'exit') {
+        for (const listener of [...agentEvents]) listener({ key, kind: 'exit', code: e.code ?? 0, stderr: String(e.stderr ?? '') });
+        continue;
+      }
+      if (e.kind === 'question' || e.kind === 'permission') {
+        for (const listener of [...agentEvents]) listener(e.kind === 'question'
+          ? { key, kind: 'question', requestId: String(e.requestId), message: String(e.message ?? ''), toolCallId: (e.toolCallId as string | null) ?? null, questions: e.questions ?? [] }
+          : { key, kind: 'permission', requestId: String(e.requestId), params: e.params ?? { options: [] } });
+        continue;
+      }
+      const update = toAcpUpdate(e);
+      if (update) for (const listener of [...agentEvents]) listener({ key, kind: 'update', update });
+    }
+  }
+  const stopped = failure !== undefined;
+  for (const listener of [...agentEvents]) listener(stopped
+    ? { key, kind: 'done', turnId: turnId ?? '', ok: false, error: failure }
+    : { key, kind: 'done', turnId: turnId ?? '', ok: true, stopReason: 'end_turn' });
+  return stopped ? { ok: false, error: failure } : { ok: true, stopReason: 'end_turn' };
+}
+
+/** One turn to the agent, through the host. `text` may be '' when an answer resumes a question. */
+async function turn(key: string, text: string, images?: Array<{ data: string; mimeType: string }> | undefined, resume?: Record<string, unknown>) {
+  const session = sessions.get(key);
+  if (!session) return { ok: false as const, error: 'no session' };
+  const said = await fetch(`${API}/turns`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ project: session.cwd, thread: session.thread, text, ...(images?.length ? { images } : {}), ...(resume ?? {}) }),
+  });
+  if (!said.ok) {
+    const said2 = await said.json().catch(() => ({})) as { error?: string };
+    const error = said2.error ?? `the agent service answered ${said.status}`;
+    for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
+    return { ok: false as const, error };
+  }
+  return pump(key, said, session.turn ?? null);
+}
+
+/* ── the preload shim ─────────────────────────────────────────────────────────── */
+
+const platform = 'web';
+const readyPromise = call<{ version?: string; ffmpeg?: unknown }>('/health')
+  .then((h) => {
+    if (typeof h.version === 'string') { kept.write('version', h.version); }
+    ffmpeg = h.ffmpeg ?? null;
+    return h;
+  })
+  .catch(() => ({ version: '', ffmpeg: null }));
+
+const native = {
+  platform,
+  onPausePreview: (_listener: () => void): Stop => () => {},
+  previewResumed: () => {},
+  hello: async () => {
+    await readyPromise;
+    return {
+      previewPaused: false, flavor: 'web', version, ffmpeg, update: null,
+      chatOpen: kept.read('chatOpen', LAYOUT.chatOpen), chatWidth: kept.read('chatWidth', LAYOUT.chatWidth),
+      chatMin: LAYOUT.chatMin, studioMin: LAYOUT.studioMin, fullScreen: false,
+    };
+  },
+  pathForFile: (_file: File) => '', // no path on a browser File: its bytes are uploaded instead
+  revealPath: (path: string) => { void call('/reveal', { path }).catch(() => {}); },
+  pickFolder: async () => null, // Studio falls back to its own picker (ui/src/lib/saved.ts)
+  pickFiles: async () => [],
+  social: new Proxy({} as Record<string, (...args: never[]) => Promise<never>>, {
+    get: () => () => Promise.reject(new Error('Creator Studio 在 Web 版暂不可用（本期不平移，总计划 0.3）')),
+  }),
+  capture: async () => null, // a reference goes without a picture (总计划 3.5)
+  appFocused: async () => !document.hidden,
+  agents: {
+    list: async () => roster,
+    connect: async () => ({ ok: true }),
+    onChange: (listener: Listener<unknown>) => rosterSignal.on(listener as never),
+    refreshModels: async () => ({ ok: true }),
+    copyReport: async () => ({ ok: true }),
+  },
+  connectors: {
+    list: async () => [],
+    connect: async () => ({ ok: false, error: 'connectors 在 Web 版暂不可用' }),
+    cancel: async () => ({}),
+    disconnect: async () => ({}),
+    onChange: (_listener: Listener<unknown>): Stop => () => {},
+  },
+  conversations: {
+    list: async (projectId: string): Promise<HostConversationList> => {
+      const mine = published.get(projectId);
+      if (mine) return mine;
+      try { return await call<HostConversationList>(`/conversations?project=${encodeURIComponent(projectId)}`); }
+      catch { return { current: null, sessions: [] }; }
+    },
+    listMany: async (projectIds: string[]) => {
+      const out: Record<string, HostConversationList> = {};
+      for (const id of projectIds) out[id] = await native.conversations.list(id);
+      return out;
+    },
+    /* one page: opening a conversation switches this page's chat, as the app would another tab's */
+    open: async (projectId: string, sessionId: string | null, message?: unknown) => {
+      conversationSelect.set({ projectId, sessionId, ...(message ? { message } : {}) });
+      return true;
+    },
+    switching: () => {},
+    edit: async (projectId: string, sessionId: string, edit: HostConversationEdit) => {
+      conversationEditBus.set({ projectId, sessionId, edit });
+      return true;
+    },
+    onEdit: (listener: Listener<{ projectId: string; sessionId: string; edit: HostConversationEdit }>): Stop => conversationEditBus.on(listener),
+    publish: (projectId: string, list: HostProjectConversations | null) => {
+      if (list) published.set(projectId, list); else published.delete(projectId);
+      conversationChanged.set({ projectId });
+    },
+    onChanged: (listener: Listener<{ projectId: string }>): Stop => conversationChanged.on(listener),
+    onSelect: (listener: Listener<{ projectId: string; sessionId: string | null; message?: unknown }>): Stop => conversationSelect.on(listener),
+  },
+  repositoryProxy: undefined,
+  tabs: {
+    list: async () => ({ self: null, tabs: [], offSidebar: [] }),
+    onChange: (_listener: Listener<unknown>): Stop => () => {},
+    show: () => {}, close: () => {}, removeFromSidebar: () => {}, open: () => {}, move: () => {},
+    report: () => {}, openRequest: () => {}, onPick: (_listener: () => void): Stop => () => {},
+  },
+  localAgents: {
+    list: async () => [{
+      id: 'openfilm', label: '助手', cli: null, signedIn: true, install: '', setupRequired: false as const,
+    }],
+    disconnect: async () => ({ ok: true }),
+    signIn: async () => ({ ok: false as const, error: 'Web 版的智能体不需要登录：模型密钥在宿主服务里配置' }),
+    probe: async () => ({ ok: true as const, info: {
+      sessionId: '', agentInfo: { name: '助手' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
+    } }),
+    start: async (_agent: string, cwd: string, resume?: string | null) => {
+      const key = crypto.randomUUID();
+      const thread = resume ?? crypto.randomUUID();
+      sessions.set(key, { thread, cwd });
+      return { ok: true as const, key, info: {
+        sessionId: thread, resumed: Boolean(resume), steering: true, agentInfo: { name: '助手' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
+      } };
+    },
+    prompt: async (key: string, text: string, meta?: { turnId?: string }, images?: Array<{ data: string; mimeType: string }>) => {
+      const session = sessions.get(key);
+      if (session && meta?.turnId) session.turn = meta.turnId;
+      return turn(key, text, images);
+    },
+    running: async () => [],
+    ack: async () => ({ ok: true }),
+    steer: async (key: string, text: string) => ({ ok: true, outcome: await turn(key, text) ? 'sent' : 'failed' }),
+    adopt: async () => ({ ok: true }),
+    cancel: async (key: string) => {
+      const session = sessions.get(key);
+      if (session) void call('/cancel', { thread: session.thread }).catch(() => {});
+      return { ok: true };
+    },
+    setOption: async () => ({ ok: false, error: 'Web 版暂无会话选项' }),
+    answerPermission: async (_key: string, requestId: string, optionId: string | null) => {
+      await call('/answer', { requestId, permission: optionId }).catch(() => {});
+      return { ok: true };
+    },
+    answerQuestion: async (_key: string, requestId: string, answers: Record<string, unknown> | null) => {
+      await call('/answer', { requestId, answers }).catch(() => {});
+      return { ok: true };
+    },
+    close: async (key: string) => { sessions.delete(key); return { ok: true }; },
+    onEvent: (cb: (e: AgentEvent) => void): Stop => { agentEvents.add(cb); return () => { agentEvents.delete(cb); }; },
+  },
+  chat: {
+    loadDrafts: (projectId: string) => call(`/chat/drafts`, { project: projectId }),
+    saveDraft: (projectId: string, sessionId: string, data: unknown, current: boolean) => call(`/chat/draft`, { project: projectId, sessionId, data, current }),
+    onDraftError: (_listener: Listener<string>): Stop => () => {},
+    load: (project: string) => call(`/chat/load`, { project }),
+    saveSessions: (project: string, sessions: unknown[], last: string | null) => call(`/chat/sessions`, { project, sessions, last }),
+    deleteSession: (project: string, sessionId: string) => call(`/chat/delete`, { project, sessionId }),
+    saveTurn: (project: string, turn: unknown, items: unknown[]) => call(`/chat/turn`, { project, turn, items }),
+    log: (project: string, turnId: string, since?: unknown) => call(`/chat/log`, { project, turnId, since }),
+    reveal: (project: string, turnId?: string) => call(`/chat/reveal`, { project, turnId }),
+    saveRefImage: (project: string, turnId: string, n: number, bytes: ArrayBuffer) => call(`/chat/ref-image`, { project, turnId, n, bytes: b64(bytes) }),
+    saveAttachment: (project: string, name: string, bytes: ArrayBuffer) => call(`/chat/attachment`, { project, name, bytes: b64(bytes) }),
+    describePaths: (paths: string[]) => call(`/chat/paths`, { paths }),
+    unsaved: (project: string, except?: string[]) => call(`/chat/unsaved`, { project, except }),
+    snapshot: (project: string, turnId: string, recover?: boolean, session?: string) => call(`/chat/snapshot`, { project, turnId, recover, session }),
+    changes: (project: string, turnId: string, by?: { agent?: string; session?: string }) => call(`/chat/changes`, { project, turnId, ...(by ?? {}) }),
+    undo: (project: string, turnId: string) => call(`/chat/undo`, { project, turnId }),
+  },
+  skills: {
+    list: async () => ({ skills: [] }),
+    texts: async (_project: string, _agent: string, names: string[]) => names.map((name) => ({ name, text: '' })),
+    allow: async () => ({ ok: true }),
+    changed: async () => ({}),
+    preview: async () => { throw new Error('Web 版暂不支持从链接添加技能'); },
+    previewFolder: async () => { throw new Error('Web 版暂不支持从文件夹添加技能'); },
+    commit: async () => { throw new Error('Web 版暂不支持安装技能'); },
+    discard: async () => {},
+  },
+  prefs: {
+    get: async () => prefsSignal.get(),
+    set: (next: Partial<Record<string, unknown>>) => {
+      const merged = { ...prefsSignal.get(), ...next };
+      kept.write('prefs', merged);
+      prefsSignal.set(merged);
+      return Promise.resolve(merged);
+    },
+    onChange: (listener: Listener<Record<string, unknown>>): Stop => prefsSignal.on(listener),
+  },
+  saveLayout: (layout: { chatOpen: boolean; chatWidth: number }) => {
+    kept.write('chatOpen', layout.chatOpen);
+    kept.write('chatWidth', layout.chatWidth);
+  },
+  setTheme: (value: Theme) => { kept.write('theme', value); },
+  setLanguage: (value: string) => { kept.write('language', value); },
+  onFullScreen: (_listener: Listener<boolean>): Stop => () => {},
+  zoomFactor: () => 1,
+  zoomed: () => {},
+  onToggleChat: (_listener: Listener<void>): Stop => () => {},
+  onOpenSettings: (_listener: Listener<void>): Stop => () => {},
+  takeLink: async () => null,
+  onOpenLink: (_listener: Listener<unknown>): Stop => () => {},
+  onStudioBrowser: (_listener: Listener<unknown>): Stop => () => {},
+  onFfmpeg: (listener: Listener<unknown>): Stop => {
+    void readyPromise.then(() => listener(ffmpeg));
+    return () => {};
+  },
+  onUpdate: (_listener: Listener<unknown>): Stop => () => {},
+  restartToUpdate: async () => ({ ok: false, error: 'Web 版不自动更新' }),
+  updateState: async () => null,
+  checkForUpdate: async () => null,
+};
+
+/** ArrayBuffer → base64, for the chat's pictures and attachments (fetch carries JSON only). */
+function b64(bytes: ArrayBuffer): string {
+  const view = new Uint8Array(bytes);
+  let out = '';
+  for (let i = 0; i < view.length; i += 0x8000) out += String.fromCharCode(...view.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+
+(window as unknown as { openfilmNative: unknown }).openfilmNative = native;
+
+/* the desktop bridge builds both globals (window.openfilmHost and window.openfilmDesktop) from the shim */
+const bridge = await import('./bridge.desktop');
+export const host = bridge.host;
+export const ownWindow = bridge.ownWindow;
+export const ready = bridge.ready;
+export type { HostAgent };
