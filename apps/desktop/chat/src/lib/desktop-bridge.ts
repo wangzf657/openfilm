@@ -5,7 +5,7 @@
  * It holds only what a web page cannot do by itself, such as a system folder picker or showing a path
  * in Finder.
  *
- * The shape matches apps/desktop/shell/bridge.ts; change one, change the other.
+ * The shape matches apps/desktop/shell/bridge.desktop.ts; change one, change the other.
  */
 import type { Balance } from './balance';
 import type { HostAgentCatalog } from 'openfilm/studio-ui/lib/host.ts';

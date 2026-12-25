@@ -1,4 +1,4 @@
-/** 从桌面端原样移植（apps/desktop/src/chat-drafts.mjs，上游 156f9320）：读写同一批文件，契约不变，只是调用方从 Electron IPC 换成了 web-host 插件的 HTTP 路由（docs/superpowers 总计划 W2）。*/
+/** Ported unchanged from apps/desktop/src/chat-drafts.mjs (upstream 156f9320); the caller changed, from Electron IPC to the web-host plugin's HTTP routes. */
 /**
  * Unsent messages belong to this installation. The main process supplies a directory
  * under userData and the same seal/unseal functions it uses for other private state.

@@ -61,7 +61,7 @@ test('the way on a page beside the docked sidebar takes its clicks, on Windows a
     const { folder } = await api('projects/folders', 'POST', { name: 'Clients' });
     await api(`projects/${project.id}/folder`, 'PUT', { folderId: folder.id });
     browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader'] });
-    /* the desktop app's title bars (apps/desktop/shell/bridge.ts): Windows draws its buttons at the right, macOS at the left */
+    /* the desktop app's title bars (apps/desktop/shell/bridge.desktop.ts): Windows draws its buttons at the right, macOS at the left */
     for (const [system, titlebar] of [['Windows', { inset: 0, insetRight: 138 }], ['macOS', { inset: 72 }]]) {
       const page = await browser.newPage({ viewport: { width: 1400, height: 860 }, locale: 'en-US', reducedMotion: 'reduce' });
       page.setDefaultTimeout(Number(process.env.OPENFILM_BROWSER_TIMEOUT_MS) || 10_000);

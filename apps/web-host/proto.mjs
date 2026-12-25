@@ -1,22 +1,22 @@
-// 阶段 0 的宿主雏形：按桌面端的方式启动 Studio，让外壳页面在普通浏览器里打开（docs/superpowers 阶段 0 任务 3）。
-// 外壳页面由 editorDir 指定（桌面端同款：apps/desktop/src/studio-process.mjs:165）；宿主接口在
-// plugins/web-host/ 的 server.mjs 里，由 Studio 的插件服务端扩展口挂载，与页面同源。
+// The web host's first form: start Studio the way the desktop does, so the shell page opens in a plain browser
+// (docs/superpowers phase 0, task 3). The page comes from editorDir (the desktop's own choice, studio-process.mjs);
+// the host API lives in plugins/web-host/server.mjs, mounted on Studio's plugin-server extension, same origin.
+import { exec } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startStudio } from 'openfilm/server';
 
 const studio = await startStudio({
   port: Number(process.env.OPENFILM_STUDIO_PORT ?? 4747),
-  advertise: process.env.OPENFILM_ADVERTISE === '1', // 命令行靠它找到正在运行的 Studio；默认不写地址文件
+  advertise: process.env.OPENFILM_ADVERTISE === '1', // the openfilm commands find the running Studio by it; off by default
   stays: true,
   indexMedia: true,
-  openBrowser: () => {},            // 地址由下面自己打开
-  openPath: () => {},               // 浏览器里没有“用系统程序打开”
+  openBrowser: () => {},            // the address is opened below instead
+  openPath: () => {},               // a browser has no "open with the system's app"
   editorDir: fileURLToPath(new URL('../desktop/shell/dist/', import.meta.url)),
 });
 const address = `${studio.origin}/open?key=${studio.key}`;
 console.log(`打开：${address}`);
 if (process.env.OPENFILM_NO_OPEN !== '1') {
-  const { exec } = await import('node:child_process');
   exec(process.platform === 'win32' ? 'explorer' : process.platform === 'darwin' ? 'open' : 'xdg-open', [address]);
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => void studio.close());

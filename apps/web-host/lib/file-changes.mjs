@@ -1,4 +1,4 @@
-/** 从桌面端原样移植（apps/desktop/src/file-changes.mjs，上游 156f9320）：读写同一批文件，契约不变，只是调用方从 Electron IPC 换成了 web-host 插件的 HTTP 路由（docs/superpowers 总计划 W2）。*/
+/** Ported unchanged from apps/desktop/src/file-changes.mjs (upstream 156f9320); the caller changed, from Electron IPC to the web-host plugin's HTTP routes. */
 /**
  * What a turn changed in the project's files, as a coding agent's app shows it: each file added, removed or changed,
  * with its lines added and removed and the changed lines themselves. The folder is read as the turn starts and again

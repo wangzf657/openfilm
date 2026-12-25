@@ -1,12 +1,13 @@
 /**
- * 做一片冒烟（docs/superpowers 阶段 0 任务 5 的自动化）：对着正在运行的宿主（apps/web-host/proto.mjs）——
- *   1. 建一个项目（Studio API），把一段 ffmpeg 生成的素材放进项目 assets/；
- *   2. 经插件路由 /api/plugins/web-host/turns 发一句话给 Python 智能体；
- *   3. 逐行记录事件流（docs/phase0/05-turn.ndjson），断言有工具调用、以 done 收尾；
- *   4. 等若干秒后检查项目里出现了成片文件。
- * 用法：先起好 Python 服务与宿主雏形，再
- *   node bench/smoke-turn.mjs "<宿主地址含 key>" <宿主与项目共同的 OPENFILM_HOME>
- * 环境变量：SMOKE_PROMPT（默认导出前 5 秒）、SMOKE_WAIT_MS（默认 8 分钟，等智能体做完）。
+ * The make-a-film smoke (docs/superpowers phase 0 task 5, automated), against a running host
+ * (apps/web-host/proto.mjs):
+ *   1. make a project (Studio API) and put an ffmpeg-made clip into its assets/;
+ *   2. send one line to the Python agent over the plugin route /api/plugins/web-host/turns;
+ *   3. record the event stream line by line (docs/phase0/05-turn.ndjson), assert tool calls and a done;
+ *   4. check the project for the exported film.
+ * Usage: have the Python service and the host running, then
+ *   node bench/smoke-turn.mjs "<host address with key>" <the OPENFILM_HOME host and project share>
+ * Environment: SMOKE_PROMPT (default: export the first 5 s), SMOKE_WAIT_MS (default 8 min, the agent's time).
  */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -27,24 +28,24 @@ const api = async (path, init = {}) => {
   return body;
 };
 
-/* 1. 素材：20 秒 1080p 的彩条（ffmpeg 生成，阶段 0 计划任务 5 同款） */
+/* 1. the footage: 20 s of 1080p colour bars (ffmpeg, as phase 0 task 5 writes it) */
 const smoke = resolve('.dev', 'smoke');
 mkdirSync(join(smoke, 'assets'), { recursive: true });
 const footage = join(smoke, 'assets', 'demo.mp4');
 try { execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=30', '-t', '20', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '20', '-y', footage], { stdio: 'ignore' }); }
-catch { say('ffmpeg 生成失败或已有素材（继续用现成的）'); }
+catch { say('ffmpeg made nothing or the clip is there already (going on with what is)'); }
 say(`footage at ${footage}`);
 
-/* 2. 项目：Studio 建好后把素材放进它的 assets/ */
+/* 2. the project: made by Studio, the clip copied into its assets/ */
 const { project } = await api('/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'demo' }) });
 const assets = join(project.path, 'assets');
 mkdirSync(assets, { recursive: true });
 copyFileSync(footage, join(assets, 'demo.mp4'));
 say(`project ${project.id} at ${project.path}, footage copied in`);
 
-/* 3. 一回合：经插件路由转给 Python 智能体，事件流落盘 */
+/* 3. one turn: to the Python agent over the plugin route, the event stream on file */
 const prompt = process.env.SMOKE_PROMPT
-  ?? '项目的 assets 里有 demo.mp4（20 秒 1080p）。把它的前 5 秒导出成 1080p 的 mp4，放到项目的 exports 文件夹，告诉我文件名。';
+  ?? "The project's assets has demo.mp4 (20 s, 1080p). Export its first 5 seconds as a 1080p mp4 into the project's exports folder and tell me the file name.";
 const waitMs = Number(process.env.SMOKE_WAIT_MS ?? 8 * 60_000);
 const said = await fetch(`${origin}/api/plugins/web-host/turns`, {
   method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-key': key },
@@ -67,7 +68,7 @@ for (;;) {
 }
 out('05-turn.ndjson', lines.join('\n') + '\n');
 
-/* 4. 结论：工具调用、done、项目里出现了成片 */
+/* 4. the verdict: tool calls, done, the exported film in the project */
 const events = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 const toolCalls = events.filter((e) => e.kind === 'tool_call');
 const error = events.find((e) => e.kind === 'error');
@@ -75,13 +76,13 @@ say(`events: ${lines.length}, tool_calls: ${toolCalls.length}, done: ${done}, er
 await new Promise((r) => setTimeout(r, 5_000));
 const exported = execFileSync('bash', ['-c', `ls -la "${project.path}/exports" 2>/dev/null || true`]).toString().trim();
 say(`exports folder:\n${exported || '(empty)'}`);
-out('05-turn.md', [
-  '# 阶段 0 · 任务 5：浏览器对话做一片（自动化冒烟）',
+out('05-turn.zh-CN.md', [
+  '# Phase 0, task 5: a film made from the browser chat (automated smoke)',
   '',
-  `- 项目：${project.id}（${project.path}）`,
-  `- 提示词：${prompt}`,
-  `- 事件：${lines.length} 行（05-turn.ndjson），工具调用 ${toolCalls.length} 次（${toolCalls.map((t) => t.title).join(', ') || '—'}）`,
-  `- 结束：${done ? 'done' : '未等到 done'}${error ? `；error：${error.error}` : ''}`,
-  '', '```', exported || '(exports 空)', '```', '',
+  `- project: ${project.id} (${project.path})`,
+  `- prompt: ${prompt}`,
+  `- events: ${lines.length} lines (05-turn.ndjson), ${toolCalls.length} tool calls (${toolCalls.map((t) => t.title).join(', ') || '—'})`,
+  `- ended: ${done ? 'done' : 'no done seen'}${error ? `; error: ${error.error}` : ''}`,
+  '', '```', exported || '(exports empty)', '```', '',
 ].join('\n'));
 process.exit(done && toolCalls.length && !error ? 0 : 1);

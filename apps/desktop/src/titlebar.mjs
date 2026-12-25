@@ -3,7 +3,7 @@
 // system's, drawn at a place in the window. Put back at that place for each zoom, the buttons stay in the bar: on a
 // Mac centred in its height, as far in from the window's left as from its top (at 100%: 12, 11, as before), and the
 // page keeps the room they take, in its own px. Windows draws its buttons over the bar's right, as tall as the bar.
-// Main moves the buttons (src/main.mjs), the page makes the room (shell/bridge.ts): both from here.
+// Main moves the buttons (src/main.mjs), the page makes the room (shell/bridge.desktop.ts): both from here.
 
 /** Studio's top bar, in the page's px (Studio's DESKTOP_TITLEBAR_HEIGHT). */
 export const TITLEBAR_HEIGHT = 36;

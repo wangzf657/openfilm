@@ -1,1 +1,1 @@
-"""OpenFilm 的 Python 智能体服务（docs/superpowers 总计划 3.4）。"""
+"""OpenFilm's Python agent service (docs/superpowers plans §3.4)."""

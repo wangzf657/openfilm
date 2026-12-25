@@ -1,6 +1,7 @@
 /**
- * 阶段 0 任务 3 的检查：普通 Chromium 打开外壳页面，等聊天列出现，截图，收集页面错误。
- * 用法：node bench/shell-in-browser.mjs "<带密钥的地址>" [截图路径]
+ * Phase 0 task 3's check: a plain Chromium opens the shell page, waits for the chat's column,
+ * screenshots, collects the page errors.
+ * Usage: node bench/shell-in-browser.mjs "<address with key>" [screenshot path]
  */
 import assert from 'node:assert/strict';
 import { chromium } from '../e2e/node_modules/playwright-core/index.mjs';

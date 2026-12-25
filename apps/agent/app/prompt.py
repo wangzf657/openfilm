@@ -1,5 +1,5 @@
-"""系统提示词：与桌面内置智能体相同的那一份（openfilm/system-prompt 的 app 版本），加一段服务端运行说明
-（docs/superpowers 总计划 3.4、W3-2）。
+"""The system prompt: the same one the desktop's own agent gets (openfilm/system-prompt's app
+version), with a note about running server-side (docs/superpowers plans §3.4, W3-2).
 """
 from __future__ import annotations
 
@@ -23,7 +23,8 @@ command environment; everything else about the commands is as the skills say).
 
 
 def system_prompt() -> str:
-    """从能找到 openfilm 包的目录里取（apps/web-host 依赖它；先试仓库里的，失败再按 OPENFILM_NODE_CWD）。"""
+    """Read from a folder that can import the openfilm package (apps/web-host depends on it; the
+    repo works too)."""
     candidates = [os.environ.get("OPENFILM_NODE_CWD"), str(REPO / "apps" / "web-host"), str(REPO)]
     said = None
     for cwd in (c for c in candidates if c):

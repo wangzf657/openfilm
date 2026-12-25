@@ -3,8 +3,8 @@
  * `window.openfilmNative`. In a browser there is no preload — this file puts a shim there instead, the same members
  * with the app's IPC swapped for the same-origin host API (`/api/plugins/web-host/…`, served by the web-host plugin)
  * and for what a browser can do itself. Then the desktop bridge is imported, so every page behaviour — the chat's
- * column, the conversations, references in both directions — is the desktop's own code. 契约照搬、传输替换
- * (docs/superpowers/plans 总计划 3.2).
+ * column, the conversations, references in both directions — is the desktop's own code. The contract copied, the
+ * transport replaced (docs/superpowers plans §3.2).
  *
  * What a browser cannot do is answered the way Studio already expects (its own fallbacks take over):
  * `capture` → null (a reference goes without a picture), `pickFolder` → null and `pickFiles` → [] (Studio's
@@ -31,7 +31,7 @@ async function call<T = unknown>(path: string, body?: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-/** Studio 自己的 API，本页同源、带着它的密钥（cookie）：撤销的记录只有 Studio 能写。 */
+/** Studio's own API, this page's origin with its key (the cookie): only Studio writes the undo record. */
 async function studioProjectCall(projectPath: string, suffix: string, body: unknown): Promise<unknown> {
   const id = await projectIdOf(projectPath);
   const res = await fetch(`/api/projects/${encodeURIComponent(id)}/history${suffix}`, {
@@ -41,7 +41,7 @@ async function studioProjectCall(projectPath: string, suffix: string, body: unkn
   return res.json();
 }
 
-/** 项目路径 → Studio 的项目 id（一次列表，记住结果；列表会变，失败就再问）。 */
+/** A project path → Studio's project id (one list, remembered; the list changes, so asked again on a miss). */
 let projectsKnown: Promise<Array<{ id: string; path: string }>> | null = null;
 async function projectIdOf(projectPath: string): Promise<string> {
   const want = projectPath.replace(/[\\/]+$/, '');
@@ -104,7 +104,7 @@ const conversationChanged = events<{ projectId: string }>();
 /* ── the agents: one, the app's own (the Python service), under the id 'openfilm' ── */
 const roster = [{
   id: 'openfilm',
-  name: '助手',
+  name: 'Agent',
   shown: true,
   status: 'ready',
 } as const];
@@ -225,9 +225,9 @@ const native = {
   pickFolder: async () => null, // Studio falls back to its own picker (ui/src/lib/saved.ts)
   pickFiles: async () => [],
   social: new Proxy({} as Record<string, (...args: never[]) => Promise<never>>, {
-    get: () => () => Promise.reject(new Error('Creator Studio 在 Web 版暂不可用（本期不平移，总计划 0.3）')),
+    get: () => () => Promise.reject(new Error('Creator Studio is not part of the web edition this round (master plan 0.3)')),
   }),
-  capture: async () => null, // a reference goes without a picture (总计划 3.5)
+  capture: async () => null, // a reference goes without a picture (master plan 3.5)
   appFocused: async () => !document.hidden,
   agents: {
     list: async () => roster,
@@ -238,7 +238,7 @@ const native = {
   },
   connectors: {
     list: async () => [],
-    connect: async () => ({ ok: false, error: 'connectors 在 Web 版暂不可用' }),
+    connect: async () => ({ ok: false, error: 'connectors are not part of the web edition' }),
     cancel: async () => ({}),
     disconnect: async () => ({}),
     onChange: (_listener: Listener<unknown>): Stop => () => {},
@@ -282,19 +282,19 @@ const native = {
   },
   localAgents: {
     list: async () => [{
-      id: 'openfilm', label: '助手', cli: null, signedIn: true, install: '', setupRequired: false as const,
+      id: 'openfilm', label: 'Agent', cli: null, signedIn: true, install: '', setupRequired: false as const,
     }],
     disconnect: async () => ({ ok: true }),
-    signIn: async () => ({ ok: false as const, error: 'Web 版的智能体不需要登录：模型密钥在宿主服务里配置' }),
+    signIn: async () => ({ ok: false as const, error: 'the web agent signs in nowhere: the model key is the host service to configure' }),
     probe: async () => ({ ok: true as const, info: {
-      sessionId: '', agentInfo: { name: '助手' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
+      sessionId: '', agentInfo: { name: 'Agent' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
     } }),
     start: async (_agent: string, cwd: string, resume?: string | null) => {
       const key = crypto.randomUUID();
       const thread = resume ?? crypto.randomUUID();
       sessions.set(key, { thread, cwd });
       return { ok: true as const, key, info: {
-        sessionId: thread, resumed: Boolean(resume), steering: true, agentInfo: { name: '助手' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
+        sessionId: thread, resumed: Boolean(resume), steering: true, agentInfo: { name: 'Agent' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
       } };
     },
     prompt: async (key: string, text: string, meta?: { turnId?: string }, images?: Array<{ data: string; mimeType: string }>) => {
@@ -311,7 +311,7 @@ const native = {
       if (session) void call('/cancel', { thread: session.thread }).catch(() => {});
       return { ok: true };
     },
-    setOption: async () => ({ ok: false, error: 'Web 版暂无会话选项' }),
+    setOption: async () => ({ ok: false, error: 'the web edition has no session options yet' }),
     answerPermission: async (_key: string, requestId: string, optionId: string | null) => {
       await call('/answer', { requestId, permission: optionId }).catch(() => {});
       return { ok: true };
@@ -361,14 +361,14 @@ const native = {
     },
   },
   skills: {
-    /* SkillListing（app-bridge.ts:212）：聊天的 `/` 菜单读 own.skills，形状必须完整 */
+    /* SkillListing (app-bridge.ts:212): the chat's slash menu reads own.skills, so the shape must be whole */
     list: async () => ({ openfilm: [], own: { agent: 'openfilm', filtered: false, skills: [] }, mine: '' }),
     texts: async (_project: string, _agent: string, names: string[]) => names.map((name) => ({ name, text: '' })),
     allow: async () => ({ ok: true }),
     changed: async () => ({}),
-    preview: async () => { throw new Error('Web 版暂不支持从链接添加技能'); },
-    previewFolder: async () => { throw new Error('Web 版暂不支持从文件夹添加技能'); },
-    commit: async () => { throw new Error('Web 版暂不支持安装技能'); },
+    preview: async () => { throw new Error('the web edition does not add skills from a link yet'); },
+    previewFolder: async () => { throw new Error('the web edition does not add skills from a folder yet'); },
+    commit: async () => { throw new Error('the web edition does not install skills yet'); },
     discard: async () => {},
   },
   prefs: {
@@ -400,7 +400,7 @@ const native = {
     return () => {};
   },
   onUpdate: (_listener: Listener<unknown>): Stop => () => {},
-  restartToUpdate: async () => ({ ok: false, error: 'Web 版不自动更新' }),
+  restartToUpdate: async () => ({ ok: false, error: 'the web edition does not update itself' }),
   updateState: async () => null,
   checkForUpdate: async () => null,
 };

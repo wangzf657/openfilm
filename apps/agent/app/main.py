@@ -1,11 +1,13 @@
-"""回合服务：POST /turns 流式返回事件（NDJSON）；/answer 续跑被打断的回合；/cancel 停止；/healthz 探活。
-事件是中性的一条一条 JSON（docs/superpowers 总计划 W3-4），由外壳垫片（apps/desktop/shell/bridge.web.ts）
-翻成聊天认的 ACP 会话事件：text/thinking/tool_call/tool_result/question/done/error。
+"""The turn service: POST /turns streams events (NDJSON); /answer resumes an interrupted turn;
+/cancel marks a thread stopped; /healthz probes. The events are plain JSON lines (docs/superpowers
+plans W3-4), which the shell shim (apps/desktop/shell/bridge.web.ts) turns into the ACP session
+updates the chat reads: text/thinking/tool_call/tool_result/question/done/error.
 """
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 import uuid
 from typing import Any, AsyncIterator
 
@@ -20,9 +22,10 @@ from .agent import build
 
 app = FastAPI()
 checkpointer = InMemorySaver()
-TOKEN = os_token = __import__("os").environ.get("AGENT_TOKEN")
+TOKEN = os.environ.get("AGENT_TOKEN")
 
-# 阶段 0 用内存里的登记（thread → 项目与取消标记）；W3-6 换 SQLite 检查点后一并落盘。
+# Phase 0 keeps the registry (thread → project and cancel flag) in memory; W3-6 moves it to the
+# SQLite checkpoint.
 THREADS: dict[str, dict[str, Any]] = {}
 
 
@@ -41,13 +44,13 @@ class Answer(BaseModel):
 
 
 def _check(request: Request) -> None:
-    """只给宿主调用：口令是宿主启动本服务时给的。"""
+    """Only the host may call: the token is the one its start gave this service."""
     if TOKEN and request.headers.get("x-agent-token") != TOKEN:
         raise HTTPException(401, "wrong agent token")
 
 
 def _user_message(text: str, images: list[dict[str, str]] | None) -> dict:
-    """images: [{data: base64, mimeType}]，跟在文字后面（聊天里引用的图）。"""
+    """images: [{data: base64, mimeType}], after the text (the pictures of the message's references)."""
     if not images:
         return {"role": "user", "content": text}
     parts: list[dict] = [{"type": "text", "text": text}]
@@ -58,7 +61,7 @@ def _user_message(text: str, images: list[dict[str, str]] | None) -> dict:
 
 
 def _resume_value(answer: Answer) -> Any:
-    """interrupt 的续跑值：ask_person 的答案是文本，命令确认是选项 id。"""
+    """The interrupt's resume value: ask_person's answers as text, a command confirmation as the option id."""
     if answer.permission is not None:
         return answer.permission
     if answer.answers:
@@ -115,9 +118,9 @@ def _line(event: dict) -> str:
 
 
 async def events(agent, config, payload, cancel: asyncio.Event) -> AsyncIterator[str]:
-    """把 LangGraph 的流翻译成事件：text/thinking/tool_call/tool_result/question，最后 done。"""
+    """LangGraph's stream translated into events: text/thinking/tool_call/tool_result/question, done last."""
     try:
-        # 图的输入是 {"messages": [...]}；续跑（Command）原样
+        # the graph's input is {"messages": [...]}; a resume (Command) goes as it is
         given = payload if isinstance(payload, Command) else {"messages": [payload]}
         stream = agent.astream(given, config, stream_mode=["messages", "updates"])
         async for mode, chunk in stream:
@@ -136,17 +139,17 @@ async def events(agent, config, payload, cancel: asyncio.Event) -> AsyncIterator
                     for line in _from_updates(chunk):
                         yield line
         yield _line({"kind": "done", "ok": True})
-    except Exception as error:  # 一回合的失败是一条 error 事件，不是连接断掉
+    except Exception as error:  # a turn's failure is one error event, not a dropped connection
         yield _line({"kind": "error", "error": f"{type(error).__name__}: {error}"})
 
 
 def _from_message(message) -> list[str]:
-    """文字与思考的增量（消息流）。"""
+    """Text and thinking, as they grow (the message stream)."""
     said: list[str] = []
     content = getattr(message, "content", None)
     kind_of = type(message).__name__
     if isinstance(content, str) and content:
-        # 思考被关掉的端点只有正文；开着思考的（别的端点）另给 thought 块
+        # endpoints with thinking off send the reply alone; one with it on sends thought blocks too
         if "Chunk" in kind_of or isinstance(message, AIMessage):
             said.append(_line({"kind": "text", "text": content}))
     elif isinstance(content, list):
@@ -163,7 +166,7 @@ def _from_message(message) -> list[str]:
 
 
 def _from_updates(chunk: dict) -> list[str]:
-    """整条的消息（节点流）：这里发工具的调用与结果，和消息流里的增量不重复。"""
+    """Whole messages (the node stream): tool calls and their results, never doubled by the message stream."""
     said: list[str] = []
     for value in chunk.values():
         if not isinstance(value, dict):

@@ -10,14 +10,14 @@ pytestmark = pytest.mark.skipif(not os.environ.get("MODEL_KEY"), reason="needs a
 
 
 def test_a_turn_runs_a_command_in_the_project(tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "TOKEN", None)  # 无口令：本机进程内直连
+    monkeypatch.setattr(main, "TOKEN", None)  # no token: a direct call in this process
     (tmp_path / "note.txt").write_text("hello", encoding="utf-8")
     with TestClient(app) as client:
         said = client.post("/turns", json={"project": str(tmp_path), "thread": "t1", "text": "Run `cat note.txt` and tell me what it says."})
     assert said.status_code == 200
     lines = [line for line in said.text.splitlines() if line]
     assert lines[-1].startswith('{"kind": "done"')
-    assert any('"tool_call"' in line for line in lines), said.text  # 执行工具确实被调用了
+    assert any('"tool_call"' in line for line in lines), said.text  # the execute tool really ran
 
 
 def test_healthz_has_no_token_requirements():

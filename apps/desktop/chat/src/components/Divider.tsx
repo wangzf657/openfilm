@@ -1,7 +1,7 @@
 /**
  * The seam between the chat and Studio (on its right) is the handle that sizes the chat, as Studio's own seams are (its
  * PaneDivider): it draws nothing for a mouse (the cursor says it can be dragged, the panes say what is happening) and
- * lights up only when reached by keyboard. The app owns the width (shell/bridge.ts keeps it within the window).
+ * lights up only when reached by keyboard. The app owns the width (shell/bridge.desktop.ts keeps it within the window).
  */
 import React from 'react';
 import { app as desktop } from '../app-bridge';

@@ -6,7 +6,7 @@
  * Studio is the open-source one (the `openfilm` package), run in a utility process (studio.mjs). It serves the
  * window's page: Studio's editor, built together with the chat beside it (shell/), on Studio's own origin, so the
  * editor works as it does in a browser and the chat is a column of the same page. What happens between them happens
- * in the page (shell/bridge.ts); this process does what only the app can: the window, the agents, files on the disk,
+ * in the page (shell/bridge.desktop.ts); this process does what only the app can: the window, the agents, files on the disk,
  * ffmpeg, updates (preload.cjs). The window opens straight into the last project.
  */
 import { BaseWindow, BrowserWindow, Menu, Notification, Tray, WebContentsView, app, clipboard, dialog, ipcMain, nativeImage, nativeTheme, powerMonitor, powerSaveBlocker, protocol, safeStorage, screen, sharedTexture, shell, webFrameMain } from 'electron';

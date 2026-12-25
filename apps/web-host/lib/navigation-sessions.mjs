@@ -1,4 +1,4 @@
-/** 从桌面端原样移植（apps/desktop/src/navigation-sessions.mjs，上游 156f9320）：读写同一批文件，契约不变，只是调用方从 Electron IPC 换成了 web-host 插件的 HTTP 路由（docs/superpowers 总计划 W2）。*/
+/** Ported unchanged from apps/desktop/src/session-navigation.mjs (upstream 156f9320); the caller changed, from Electron IPC to the web-host plugin's HTTP routes. */
 /**
  * The flyout reads session names and activity dates. A project's turns and agent-specific records stay in the chat.
  * A new conversation appears once it has a draft or a sent message. Only draft IDs cross into navigation.

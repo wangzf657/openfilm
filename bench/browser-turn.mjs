@@ -1,10 +1,11 @@
 /**
- * 真浏览器冒烟（阶段 0 任务 5 的“在浏览器里发一句话”）：Playwright 打开项目页，在聊天输入框里发一句
- * 做片指令，等回合结束，然后核对两件事：
- *   · Studio 的回合历史里出现了这一回合（说明 垫片→插件→快照→改动→keep 的撤销链路走通了，B10）；
- *   · 项目里出现了预期文件（说明 智能体做片走通了，B7）。
- * 用法：先起好 Python 服务与宿主雏形，再
- *   node bench/browser-turn.mjs "<host origin>" "<studio key>" "<project path>" "<提示词>"
+ * The real-browser smoke (phase 0 task 5's "one line sent in the browser"): Playwright opens the
+ * project page, types one making instruction into the chat's composer, waits for the turn to
+ * settle, then checks two things:
+ *   · the turn is in Studio's history (the shim → plugin → snapshot → changes → keep chain, B10);
+ *   · the expected file is in the project (the agent made it, B7).
+ * Usage: have the Python service and the host running, then
+ *   node bench/browser-turn.mjs "<origin>" "<studio key>" "<project path>" "<prompt>"
  */
 import { execFileSync } from 'node:child_process';
 import { chromium } from '../e2e/node_modules/playwright-core/index.mjs';
@@ -28,7 +29,7 @@ const browser = await chromium.launch({ headless: true, args: ['--use-angle=swif
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const errors = [];
 page.on('pageerror', (error) => errors.push(error.message));
-/* 四步欢迎只对“新来的人”：把 first-time 标成已过（shape 见 first-time-steps.ts parseFirstTime） */
+/* the four-step welcome is only for someone new: mark first-time through (the shape is first-time-steps.ts parseFirstTime's) */
 await page.addInitScript(() => localStorage.setItem('openfilm.first-time', JSON.stringify({ step: null, done: [], shut: true, told: [] })));
 await page.goto(`${origin}/projects/${project.id}?key=${key}`, { waitUntil: 'domcontentloaded' });
 const editor = page.locator('[data-prompt-editor]');
@@ -37,7 +38,7 @@ await editor.click();
 await editor.fill(prompt);
 await editor.press('Enter');
 console.log('[browser] prompt sent');
-/* 回合结束的信号：输入框回到可编辑（生成中被禁用），再等一拍让改动落盘 */
+/* the turn settled: the composer editable again (it is held while generating); then a beat for the changes to land */
 await page.waitForFunction(() => {
   const el = document.querySelector('[data-prompt-editor]');
   return el && (el.getAttribute('contenteditable') !== 'false' || el.getAttribute('aria-disabled') !== 'true');
@@ -47,7 +48,7 @@ await page.screenshot({ path: 'docs/phase0/05-browser.png' });
 const chatText = await page.evaluate(() => document.querySelector('.of-chat')?.innerText ?? '(no chat)');
 console.log('[browser] chat panel text (first 1200 chars):\n', chatText.slice(0, 1200));
 
-/* 核对：回合历史里有没有这一回合；项目里有没有新文件 */
+/* the checks: the turn in the history; the new file in the project */
 const kept = await api(`/api/projects/${project.id}/history/turns`);
 console.log('[browser] history turns:', JSON.stringify(kept).slice(0, 400));
 const listed = execFileSync('bash', ['-c', `ls -la "${projectPath}/exports" 2>/dev/null; ls "${projectPath}" | head -20`]).toString();
