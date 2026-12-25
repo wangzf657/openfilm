@@ -1,6 +1,8 @@
-# 已删除路径登记（docs/removed-paths.txt 的本分支起点）
+# Removed paths (this branch's registry)
 
-`web` 分支（2026-12-25 起）本阶段（阶段 0）不删上游代码（阶段 0 约束），故清单为空。
-W0（精简）开始后，每一类删除把通配符登记在这里，随上游合并核对。
+The `web` branch (from 2026-12-25) removed no upstream code in phase 0 (the phase's own constraint), so the list is
+empty for now. When W0 (the trim) starts, each class of deletions registers its patterns here, to check against on
+every upstream merge.
 
-格式：一行一条路径（相对仓库根，可用 glob）＋ 空格 ＋ 删除类别（对应架构说明 3.1 总表的编号）。
+Format: one path per line (relative to the repo root, globs allowed), a space, and the class in the architecture
+notes' §3.1 table.

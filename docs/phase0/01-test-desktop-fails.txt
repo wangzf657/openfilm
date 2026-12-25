@@ -1,0 +1,7 @@
+not ok 224 - retry sends the picture, Studio reference and skill again, and a late answer clears the stopping row
+not ok 305 - on Windows, the window opened for a sign-in or an installer runs its script
+not ok 440 - chat audio uses Studio file URLs: playback, ranges, large files and project boundaries
+not ok 448 - a quoted comment survives blocked sends and session changes and counts as a message while the agent runs
+not ok 599 - on Windows, an agent given this machine's registry environment starts cmd.exe through ComSpec
+not ok 873 - an app's server that is an npm package is fetched after the yes, run on the app's own Node, and fetched again when another version is asked for
+not ok 981 - a paused Pi turn resumes with the selected model and retries disconnects without replaying tools

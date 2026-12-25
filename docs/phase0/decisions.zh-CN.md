@@ -1,0 +1,27 @@
+# 阶段 0 决策记录（离线执行，2026-12-25）
+
+本文件记录离线执行中自行做出的关键决策与理由（用户要求：全程不提问、不等待，决策自行决定并记录）。
+
+## 范围决策
+
+| # | 决策 | 理由 |
+| --- | --- | --- |
+| X1 | 本轮执行到阶段 0 的任务 1–5（打通验证）＋ 外壳桥、宿主接口、Python 智能体三个可运行部件，全部带测试；W0 精简、任务 6–9 的对照评测**不做**，原因与顺序见下 | 总计划工期 6.5–8.5 人月；阶段 0 的出口是“六条门槛有实测值”，其中 G1/G5/G6 本轮可实测闭环，G2 的 20 条对照与 G3 的预览手感需要长时间跑批与真机对照，G4 的导出取走依赖完整渲染链路；先交付可验证的骨架比仓促跑批更符合“先验证后删除”约束 |
+| X2 | Web 桥采用“垫片复用桌面桥”而不是重写 bridge.web.ts 的整套页面逻辑 | bridge.desktop.ts 的 995 行页面逻辑（面板、会话、引用、项目跟踪）与传输无关；垫片方案让 Web 与桌面**共享同一份行为**，避免 180+ 个方法的两份实现漂移，也把改动面积压到三个新文件＋一处保护（见 web-patches.md W1–W5） |
+| X3 | Python 服务发中性事件流，ACP 翻译放在外壳垫片（bridge.web.ts） | 翻译与 TypeScript 契约类型（desktop-bridge.ts LocalAgentEvent）贴在一起，插件保持“转发＋落盘”职责；若将来原生客户端直连 Python，可把翻译下沉到插件，事件协议不变 |
+| X4 | 智能体 id 用 `'openfilm'`（LocalAgentId 联合类型的“应用自带”语义） | 聊天的智能体菜单、设置页按这个 id 分流“应用自己的智能体”；Web 的 Python 服务正是它 |
+| X5 | Python 选 uv 管理的 CPython 3.12（系统是 3.14） | deepagents 0.7.56 的依赖链（langgraph/langchain）对 3.14 未声明支持；3.12 是上游生态的主流基线，`pyproject.toml` 仍写 `requires-python >= 3.11` |
+| X6 | 会话删除的废纸篓：直接用上游 `moveToTrash`（openfilm/plugin-server 导出） | Windows 走回收站 PowerShell、macOS 走 /usr/bin/trash，与桌面版同一实现；无需自造 trash 目录 |
+| X7 | “撤销”链路：**插件管文件，外壳垫片管回合历史**（修正初稿的“插件里暂不可用”） | 实测发现 `keepTurn` 要的 `files` 只是小的 before 标记，hold 目录与 Studio `turnHold` 同一路径、插件可直接写；于是桌面端分工原样保留：插件做快照/差异/hold，垫片同源带 Studio 密钥调 `/api/projects/<id>/history/turns/…`（start/keep/undo）与 `/chat/own-changes`。真机验证 restored:1、missed:[]（见 02-facts 第 13 条） |
+| X8 | 广告位（advertise）默认关，`OPENFILM_ADVERTISE=1` 打开 | 默认不写用户目录的 run.json；做片冒烟时打开，让命令行找到 Studio 写回合日志 |
+| X9 | `docs/superpowers/` 不入库（`.git/info/exclude` 本地排除） | 架构说明 3.3 内嵌真实密钥表，进 git 历史就得全部作废重申请；运行时正本在 `.env.local`（同样忽略） |
+| X10 | 顶栏“下载桌面版”提示（A3）、聊天模式开关（hasModes）**不改上游** | 实测条件 `!studioHost`、`Boolean(studioHost?.conversations)` 已经覆盖 Web 情形；改动登记文件里把这两条标为“不需要” |
+| X11 | 阶段 0 内修掉三处上游 Windows 缺陷（W7 生产代码一处、W8/W9 测试各一处） | “先验证后删除”约束的是**不删**上游代码；Web 版宿主明确要跑 Windows，W7 是真缺陷（`path.join()` 的 `\` 被 `cleanName` 换成空格，存图必错位），W8/W9 是测试在本机的可比性与健壮性（绝对 GIT_INDEX_FILE 丢索引、ffmpeg 句柄延迟释放）。三处都登记进 web-patches.md，供上游合并时对照 |
+
+## 执行中修正过的事实（与总计划/阶段 0 计划初稿不同处）
+
+1. `model.bind()` 不能用（deepagents 把 RunnableBinding 当模型字符串解析）；GLM 思考开关用 `extra_body`。
+2. LangGraph 图的输入必须包成 `{"messages": [...]}`。
+3. Windows 上 `shutil.which('bash')` 命中 WSL bash，沙箱必须显式挑 Git Bash。
+4. 插件的 server.mjs **必然**跑在插件宿主进程（programIn 规则），不是“声明了 program 才跑”；阶段 0 计划任务 5 的表述据此修正。
+5. 上游 e2e（app-mode）在页面加载前预置 `window.openfilmHost` 桩，bridge.desktop 需要保护性判断（web-patches W4）。

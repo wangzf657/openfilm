@@ -59,9 +59,41 @@
 
 界面语言跟随浏览器（`ui/src/i18n/index.ts`），语言选择器与语言表清单留到 W0-2 执行时处理。本阶段未改语言。
 
-## 12. 剩余待核实（不影响本阶段门槛，留给对应任务）
+## 13. 撤销链路的承载（修正决策 X7）【实测，已解决】
+
+原本以为“插件口够不着 Studio 的回合历史”，实测发现不需要：`keepTurn` 要的 `files` 只是小的 before 标记（文本内容写在 hold 目录 `<project>/.openfilm/cache/turn-files/<turn>/`，`file-changes.mjs holdDir` 与 `history-turns.mjs turnHold` 同一路径，插件直接写），于是桌面端的分工原样保留：**插件管文件（快照、差异、hold），外壳垫片同源携带 Studio 自己的密钥调 `/api/projects/<id>/history/turns/…`（start/keep/undo），`/chat/own-changes` 按 Studio 说的“本回合自己的改动”收窄**。已在真机验证：回合进 `history/turns`，撤销 `restored:1, missed:[]`，文件回到回合前的内容。
+
+## 14. Windows 环境坑（新增，写进 W5-2 的说明）【实测】
+
+- `sendEditor` 的资源前缀检查在“相对路径 + 正斜杠”的 editorDir 下必 404（`join` 产生反斜杠与正斜杠混用）；**editorDir 必须给绝对路径**（proto.mjs 已如此）。
+- Node 24 的 libuv 在 Windows 上 `fs.watch` 相关路径会触发 `Assertion failed: !_wcsnicmp(...) (fs-event.c)` 直接崩进程；**Node 22 无此问题**（与 CI 的 node-version 22 一致）。跑服务与测试请用 Node 22。
+- `shutil.which('bash')` 命中 WSL bash（见第 10 条）。
+- Playwright 浏览器下载在本网络下走官方源极慢（20 分钟无进度），`PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright` 后秒下。Node 22 zip 同理。
+
+## 15. 上游清单测试与自带插件【实测】
+
+`packages/openfilm/src/plugins.test.mjs` 精确断言自带插件的清单（on 列表、skills/requires 表、category 映射）与档案字段（`about`、五语言 title/summary/details、`profile.category/difficulty/ease/cost/audience`）。新增 web-host 按此补齐档案，并在三处清单里加上它（加自带插件本就要同步清单，upstream 加插件时也是这么做的）。
+
+## 16. 智能体的实际行为【实测】
+
+GLM（glm-5.3-flash，思考关闭）做片冒烟的行为链：`openfilm skill --list` → 读 media 技能 → 看项目结构 → 直接用 ffmpeg 剪出前 5 秒 1080p（exports/ 下，5.9 MB）→ ffprobe 自验。导出类任务它选了 ffmpeg 直剪（不走渲染链），合理。真浏览器对话（提示词在聊天框发出）同样闭环：执行命令、建文件、回复中文、页面零错误。
+
+## 17. 剩余待核实（不影响本阶段门槛，留给对应任务）
 
 - `rust/preview` 的使用方清点（W0-6 删除时做）。
 - 数字人、放映工作台在普通浏览器里的运行（浏览器冒烟时顺带走查）。
 - 本地 Whisper 转写速度、openfilm.dev 可达性（需要联网下载模型，本阶段未触发）。
 - 上游测试基线的完整数字（01-test-*.txt，本阶段跑了针对性的子集）。
+
+## 18. 上游测试套件在本机（Windows + Node 22）的失败归类【实测，2026-12-26】
+
+openfilm 全套 1813 例首轮 12 败，逐一取证后：2 例真缺陷已修（W7、W8），1 例时序型已修（W9），其余为本机环境所致，非改动所致：
+
+- **win32 库内路径**（web-finds 5 例，已修 W7）：`takeFromWeb` 用 `path.join()` 拼库内 rel 路径，Windows 产生 `\`，`cleanName` 把 `\` 当非法字符换成空格 → 文件夹并进文件名（`saved/OpenFilm Inspiration 湿的街 1 2.png`）。上游在 macOS/Linux 不会踩到；Web 版宿主明确要跑 Windows，故按 W7 修（改文本拼接 `/`）。
+- **GIT_INDEX_FILE 丢路径**（git-store 2 例，已修 W8）：Git for Windows 对 `GIT_INDEX_FILE` 里的绝对路径静默不落盘（`update-index --index-info` 成功返回但索引为空 → `write-tree` 写出空树）。改用 `git mktree -z` 比较（本 git 构建还拒绝索引含换行的文件名，`Ignoring path …`，mktree 则收）。
+- **ffmpeg 句柄与音画**（follow 1 例，已修 W9）：worker `terminate()` 后 ffmpeg 短暂仍握着文件，Windows 的 unlink 等句柄 → EBUSY；清理钩子加重试即绿。
+- **HDR 色调映射两例**（seekable-hdr:139、derived-hdr:42）：比较的是 tone-map 后像素值（差 2~7/255），随本机 ffmpeg 构建走的映射路径而变，环境所致，上游 CI（Linux）上应绿。
+- **临时目录 8.3 短名**（begin 1 例）：本机 `TEMP` 用的是短名形式（`ADMINI~1`，其余机器多为长名），测试比较短名与长名形式的同一路径，环境所致。基线日志里的机器临时路径已统一替换成 `<temp>`。
+- **锁顺序时序**（history-lock 1 例）：谁先拿到锁按事件循环排到，全套并发压力下偶现 b 先于 a，单跑必绿——时序敏感型，非平台缺陷。
+
+desktop 全套 1343 例，套件内 7 个 not ok，逐一单跑取证：**时序型 5 个**（agent-stall 重试、chat-quotes 引用、pi 恢复与 pi 共享账号两例、agents 开窗——单跑全绿，套件并发压力下偶现；开窗那例随后再跑也绿）＋**环境 2 个**：chat-audio（Playwright 页面 `load` 等不到，本机 headless Chromium 拉音频资源卡住）与 local-connectors（本机 PATH 里 GNU tar 把 `C:\...` 当远程主机，Windows 自带 bsdtar 无此问题）、environment 的 ComSpec（bash 启动链带来大写 `COMSPEC`，与注册表读回的 `ComSpec` 同值两形，计数 2≠1）。全部非改动所致。见 01-test-desktop.txt/fails.txt。

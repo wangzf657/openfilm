@@ -174,8 +174,21 @@ for (const format of ['sha1', 'sha256']) {
     assert.equal(text(dir, ['rev-parse', 'HEAD@{1}']), first);
     /* the same tree git makes of the same files — by mktree, not by the index: on Windows an absolute GIT_INDEX_FILE
        is lost by Git for Windows' path juggling (write-tree then sees no index), and this git refuses to index a name
-       with a line in it even with -z, while mktree takes every name */
-    assert.equal(text(dir, ['mktree', '-z'], { input: files.map(([p, f]) => `${f.mode} blob ${f.oid}\t${p}\0`).join('') }), tree);
+       with a line in it even with -z, while mktree takes every name — leaf names only, so the folders are made
+       bottom up (mktree sorts the entries itself, so the order stays git's) */
+    const mktree = (/** @type {string} */ within) => {
+      const rows = new Map();
+      const head = within ? `${within}/` : '';
+      for (const [p, f] of files) {
+        if (!p.startsWith(head)) continue;
+        const rest = p.slice(head.length);
+        const cut = rest.indexOf('/');
+        const name = cut < 0 ? rest : rest.slice(0, cut);
+        if (!rows.has(name)) rows.set(name, cut < 0 ? `${f.mode} blob ${f.oid}` : `040000 tree ${mktree(`${head}${name}`)}`);
+      }
+      return text(dir, ['mktree', '-z'], { input: [...rows].map(([name, row]) => `${row}\t${name}\0`).join('') });
+    };
+    assert.equal(mktree(''), tree);
 
     /* many at once: one pack, which git reads, checks and takes into its own */
     const many = Array.from({ length: 400 }, (_, i) => ({ type: 'blob', data: i % 7 ? Buffer.from(`file ${i}\n`.repeat(i)) : randomBytes(i * 40) }));
