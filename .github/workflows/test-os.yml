@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    # Match the signed desktop build runner. The macOS 26 pool repeatedly stalled browser and FFmpeg tests.
+    # A pool the long suite runs green on: the macOS 26 one repeatedly stalled browser and FFmpeg tests.
     runs-on: ${{ inputs.os }}
     # a test that hangs ends the job, not hours later
     # a macOS shard took past 45 min on GitHub's runner when it was short of them (2026-11-30)
