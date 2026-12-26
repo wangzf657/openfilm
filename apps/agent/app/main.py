@@ -97,6 +97,7 @@ class Answer(BaseModel):
     requestId: str
     answers: dict[str, Any] | None = None
     permission: str | None = None
+    turn: str | None = None  # the resumed turn's id: its model calls join the same .model.jsonl
 
 
 def _check(request: Request) -> None:
@@ -150,7 +151,10 @@ async def turns(body: Turn, request: Request) -> StreamingResponse:
     # the context goes with a thread's first message only (the checkpoint tells; after a compaction
     # would be again, but nothing compacts yet — a known difference, phase-1 plan A3)
     known = await checkpointer.aget_tuple(config)
-    first = not (known and known.channel_values.get("messages"))
+    # this langgraph-checkpoint keeps the channels inside the checkpoint dict (CheckpointTuple itself
+    # has no channel_values attribute): reading it off the tuple crashed every second /turns on a
+    # thread that already had one turn (500, the page saw its stream die)
+    first = not (known and known.checkpoint and known.checkpoint.get("channel_values", {}).get("messages"))
     return StreamingResponse(events(agent, config, _user_message(body.text, body.images, body.context if first else None),
                                     cancel, body.thread, model_log=_model_log(body.project, body.turn)),
                              media_type="application/x-ndjson")
@@ -165,7 +169,8 @@ async def answer(body: Answer, request: Request) -> StreamingResponse:
     # the resumed turn writes the same turn journal (C8): the session the first turn had
     agent = build(known["project"], session=known.get("session") or None, checkpointer=checkpointer)
     config = {"configurable": {"thread_id": body.thread}}
-    return StreamingResponse(events(agent, config, Command(resume=_resume_value(body)), known["cancel"], body.thread),
+    return StreamingResponse(events(agent, config, Command(resume=_resume_value(body)), known["cancel"], body.thread,
+                                    model_log=_model_log(known["project"], body.turn)),
                              media_type="application/x-ndjson")
 
 

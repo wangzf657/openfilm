@@ -288,16 +288,36 @@ const native = {
   },
   repositoryProxy: undefined,
   /* no tabs in a plain browser: a project is opened and shown by going to its page in this one, and so is whatever
-     the app would have opened in a tab (`openfilm open`, Studio's own "go somewhere" with tabs: lib/navigate) */
-  tabs: {
-    list: async () => ({ self: null, tabs: [], offSidebar: [] }),
-    onChange: (_listener: Listener<unknown>): Stop => () => {},
-    show: (projectId: string) => go(`/projects/${encodeURIComponent(projectId)}`),
-    close: () => {}, removeFromSidebar: () => {},
-    open: (projectId: string) => go(`/projects/${encodeURIComponent(projectId)}`),
-    move: () => {}, report: () => {},
-    openRequest: (to: string) => go(to), onPick: (_listener: () => void): Stop => () => {},
-  },
+     the app would have opened in a tab (`openfilm open`, Studio's own "go somewhere" with tabs: lib/navigate).
+     A project taken off the sidebar stays hidden in this browser (localStorage), the way the desktop keeps its
+     offSidebar list (src/tabs.mjs); the project itself stays on disk and shows again when the list is cleared */
+  tabs: (() => {
+    const OFF = 'openfilm.off-sidebar';
+    const read = (): string[] => {
+      try { const got: unknown = JSON.parse(localStorage.getItem(OFF) ?? '[]'); return Array.isArray(got) ? got.filter((x): x is string => typeof x === 'string') : []; }
+      catch { return []; }
+    };
+    const write = (ids: string[]) => { try { localStorage.setItem(OFF, JSON.stringify(ids)); } catch { /* storage refused: the hiding lasts this page only */ } };
+    const listeners = new Set<(tabs: unknown[], offSidebar: string[]) => void>();
+    /* the host contract hands tabs and offSidebar as two arguments (host.ts tabs.onChange) */
+    const tell = () => { const offSidebar = read(); for (const listener of listeners) listener([], offSidebar); };
+    const reopen = (projectId: string) => { const now = read(); if (now.includes(projectId)) { write(now.filter((x) => x !== projectId)); tell(); } };
+    return {
+      list: async () => ({ self: null, tabs: [] as unknown[], offSidebar: read() }),
+      onChange: (listener: (tabs: unknown[], offSidebar: string[]) => void): Stop => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+      show: (projectId: string) => { reopen(projectId); go(`/projects/${encodeURIComponent(projectId)}`); },
+      close: () => {},
+      removeFromSidebar: (projectId: string) => {
+        const now = read();
+        if (now.includes(projectId)) return;
+        write([...now, projectId]);
+        tell();
+      },
+      open: (projectId: string) => { reopen(projectId); go(`/projects/${encodeURIComponent(projectId)}`); },
+      move: () => {}, report: () => {},
+      openRequest: (to: string) => go(to), onPick: (_listener: () => void): Stop => () => {},
+    };
+  })(),
   localAgents: {
     list: async () => [{
       id: 'openfilm', label: 'Agent', cli: null, signedIn: true, install: '', setupRequired: false as const,
