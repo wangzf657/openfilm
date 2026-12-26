@@ -28,6 +28,24 @@ _GIT_BASH_CANDIDATES = (
 # (web-host depends on the openfilm workspace package). On the PATH, the commands read as the
 # skills write them (`openfilm …`), with no wrapper variable to explain.
 _CLI_BIN = Path(__file__).resolve().parents[2] / "web-host" / "node_modules" / ".bin"
+# deepagents' own file tools (read/write/edit/ls/glob/grep) shell out to `python3` through execute
+# (deepagents/backends/sandbox.py). Windows' venv has only `python.exe`: a python3 beside it, found
+# on the sandbox's PATH, makes them work as they do everywhere else.
+_VENV_BIN = Path(__file__).resolve().parents[1] / ".venv" / ("Scripts" if os.name == "nt" else "bin")
+
+
+def _ensure_python3() -> None:
+    """Copy the venv's python launcher to `python3` once (the copy reads the same pyvenv.cfg)."""
+    if not _VENV_BIN.is_dir():
+        return
+    target = _VENV_BIN / ("python3.exe" if os.name == "nt" else "python3")
+    if target.exists():
+        return
+    source = _VENV_BIN / ("python.exe" if os.name == "nt" else "python")
+    try:
+        shutil.copy2(source, target) if os.name == "nt" else (target.symlink_to(source) or None)
+    except OSError:
+        pass
 
 
 def _shell() -> list[str]:
@@ -80,11 +98,48 @@ class WorkspaceSandbox(BaseSandbox):
         env = {name: os.environ[name] for name in keep if name in os.environ}
         env |= {k: v for k, v in os.environ.items() if k.startswith("OPENFILM_")}
         env["CI"] = "1"  # commands never wait on a keyboard
-        # the openfilm command first (the service's own PATH comes second)
-        if _CLI_BIN.is_dir():
-            env["PATH"] = f"{_CLI_BIN}{os.pathsep}{env.get('PATH', '')}"
+        # the openfilm command and python3 first (the service's own PATH comes second)
+        _ensure_python3()
+        head = os.pathsep.join(str(p) for p in (_CLI_BIN, _VENV_BIN) if p.is_dir())
+        if head:
+            env["PATH"] = f"{head}{os.pathsep}{env.get('PATH', '')}"
         env |= self.extra_env
         return env
+
+    def _as_tool_path(self, path: str | None) -> str | None:
+        """The path in the form deepagents' own tools take: project-root absolute or relative. The
+        tools run python3 through execute, where only the project's paths exist — an absolute one
+        (`/x`, or the project's real Windows path) maps into the project first."""
+        if path is None:
+            return None
+        try:
+            real = self.real(path)
+        except PermissionError:
+            return path  # outside the project: the tool's own error says so
+        if real == self.root:
+            return "."
+        try:
+            return str(real.relative_to(self.root)).replace(os.sep, "/")
+        except ValueError:
+            return str(real)
+
+    def read(self, file_path: str, offset: int = 0, limit: int = 2000):
+        return super().read(self._as_tool_path(file_path), offset, limit)
+
+    def write(self, file_path: str, content: str):
+        return super().write(self._as_tool_path(file_path), content)
+
+    def edit(self, file_path: str, old_string: str, new_string: str, replace_all: bool = False):
+        return super().edit(self._as_tool_path(file_path), old_string, new_string, replace_all=replace_all)
+
+    def ls(self, path: str):
+        return super().ls(self._as_tool_path(path))
+
+    def grep(self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None, ignore_case: bool = False):
+        return super().grep(pattern, self._as_tool_path(path), glob, max_count=max_count, ignore_case=ignore_case)
+
+    def glob(self, pattern: str, path: str | None = None):
+        return super().glob(pattern, self._as_tool_path(path))
 
     def execute(self, command: str, *, timeout: int | None = None) -> ExecuteResponse:
         limit = timeout or self.timeout
@@ -166,3 +221,4 @@ class WorkspaceSandbox(BaseSandbox):
             except (PermissionError, OSError) as error:
                 said.append(FileDownloadResponse(path=path, content=None, error=str(error)))
         return said
+

@@ -28,7 +28,8 @@ const say = (text) => console.log(`[start] ${text}`);
 const die = (text) => { console.error(`[start] ${text}`); process.exit(1); };
 
 if (process.argv.includes('--help')) {
-  console.log(`用法：node start.mjs
+  console.log(`用法：node start.mjs [--smoke]
+  --smoke   起服务后跑一次“做一片”冒烟（bench/smoke-turn.mjs），结束收掉所有服务
   环境变量：OPENFILM_STUDIO_PORT（默认 4747）、OPENFILM_AGENT_PORT（默认 8787）、
             OPENFILM_NO_OPEN=1（只打印地址不开浏览器）、OPENFILM_NODE22（指定 Node 22 的 node.exe）
   密钥：仓库根 .env.local（MODEL、MODEL_BASE_URL、MODEL_KEY 必填，AGENT_TOKEN 缺了自动生成）`);
@@ -196,3 +197,17 @@ if (process.env.OPENFILM_NO_OPEN !== '1') {
 }
 for (const name of ['SIGINT', 'SIGTERM']) process.on(name, () => void close());
 process.on('uncaughtException', (e) => { console.error(e); void close(); });
+
+/* the smoke (A4): one command — start everything, make a film through the agent, collect */
+if (process.argv.includes('--smoke')) {
+  const { smoke } = await import('../../bench/smoke-turn.mjs');
+  try {
+    const said = await smoke({ address });
+    await close();
+    process.exit(said.ok ? 0 : 1);
+  } catch (e) {
+    console.error('[start] the smoke failed:', e?.message ?? e);
+    await close();
+    process.exit(1);
+  }
+}

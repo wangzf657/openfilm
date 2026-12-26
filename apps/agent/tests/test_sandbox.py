@@ -71,3 +71,12 @@ def test_stop_running_kills_the_command(tmp_path):
     worker.join(timeout=15)
     assert not worker.is_alive()
     assert said["done"].exit_code == 124, said["done"].output
+
+
+def test_the_file_tools_read_through_python3(tmp_path):
+    # deepagents' read/write/edit run python3 in the command environment; the sandbox must provide it.
+    (tmp_path / "note.txt").write_text("hello", encoding="utf-8")
+    box = WorkspaceSandbox(str(tmp_path))
+    said = box.read("/note.txt")
+    assert said.error is None, said.error
+    assert said.file_data and "hello" in said.file_data["content"]
