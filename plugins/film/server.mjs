@@ -590,7 +590,9 @@ export default (studio) => {
         else if (await studio.open(file, true) === false) {
           throw new studio.HttpError(409, 'The system could not open this export. Import it from a compatible application.', { code: 'export-open-failed' });
         }
-        return {};
+        /* the web page has no file manager: it takes the file itself when the answer names it
+           (web-patches W10) */
+        return { file };
       })])),
     /* the project as a film to share with the Community (community-share.mjs): what each part of it holds and what
        stands in the way (GET `community`), and sharing it in the background (POST `community/share` → { job }, asked

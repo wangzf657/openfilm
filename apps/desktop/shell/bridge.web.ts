@@ -235,7 +235,10 @@ const native = {
     };
   },
   pathForFile: (_file: File) => '', // no path on a browser File: its bytes are uploaded instead
-  revealPath: (path: string) => { void call('/reveal', { path }).catch(() => {}); },
+  /* "show in the file manager" has no browser answer: the file is taken as a download instead
+     (master plan 3.5). The route only gives files of Studio's own projects — anything else it
+     refuses, and the click does nothing, as a reveal that found nothing would */
+  revealPath: (path: string) => download(path),
   pickFolder: async () => null, // Studio falls back to its own picker (ui/src/lib/saved.ts)
   pickFiles: async () => [],
   social: new Proxy({} as Record<string, (...args: never[]) => Promise<never>>, {
@@ -345,7 +348,11 @@ const native = {
     deleteSession: (project: string, sessionId: string) => call(`/chat/delete`, { project, sessionId }),
     saveTurn: (project: string, turn: unknown, items: unknown[]) => call(`/chat/turn`, { project, turn, items }),
     log: (project: string, turnId: string, since?: unknown) => call(`/chat/log`, { project, turnId, since }),
-    reveal: (project: string, turnId?: string) => call(`/chat/reveal`, { project, turnId }),
+    reveal: async (project: string, turnId?: string) => {
+      const said = await call<{ file?: string; none?: boolean }>(`/chat/reveal`, { project, turnId });
+      if (said.file) download(said.file);
+      return said;
+    },
     saveRefImage: (project: string, turnId: string, n: number, bytes: ArrayBuffer) => call(`/chat/ref-image`, { project, turnId, n, bytes: b64(bytes) }),
     saveAttachment: (project: string, name: string, bytes: ArrayBuffer) => call(`/chat/attachment`, { project, name, bytes: b64(bytes) }),
     describePaths: (paths: string[]) => call(`/chat/paths`, { paths }),
@@ -417,6 +424,17 @@ const native = {
   updateState: async () => null,
   checkForUpdate: async () => null,
 };
+
+/** One file of the machine, taken to the browser's downloads folder: the anchor carries the page's
+    own cookie, so Studio's key check is the same one every request here passes. */
+function download(path: string) {
+  const a = document.createElement('a');
+  a.href = `${API}/download?path=${encodeURIComponent(path)}`;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
 
 /** ArrayBuffer → base64, for the chat's pictures and attachments (fetch carries JSON only). */
 function b64(bytes: ArrayBuffer): string {

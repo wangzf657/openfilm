@@ -186,3 +186,21 @@ test('/turns rides the context along to the agent service (A3)', async () => {
   await api('/turns', { method: 'POST', body: { project: project.path, thread: 'th-ctx', text: 'hi' } });
   assert.ok(agentSaw.at(-1).body.context?.includes('<openfilm_context>'), 'the context is on the forwarded body');
 });
+
+test('/download takes an absolute path inside a project, never one outside (A9)', async () => {
+  const inside = await api(`/download?path=${encodeURIComponent(join(project.path, 'exports', 'film.mp4'))}`);
+  assert.equal(inside.status, 200);
+  assert.equal(await inside.text(), 'fake film bytes');
+  const outside = await api(`/download?path=${encodeURIComponent('C:/Windows/win.ini')}`);
+  assert.equal(outside.status, 403);
+  const home = await api(`/download?path=${encodeURIComponent(join(process.env.USERPROFILE ?? process.env.HOME ?? 'C:', '.openfilm', 'prefs.json'))}`);
+  assert.equal(home.status, 403);
+});
+
+test('/chat/reveal names the turn\'s record for the page to download (A9)', async () => {
+  const none = await apiJson('/chat/reveal', { method: 'POST', body: { project: project.path, turnId: 't-nothing' } });
+  assert.equal(none.none, true);
+  writeFileSync(join(project.path, '.openfilm', 'logs', 't-journal.jsonl'), '{"kind":"prompt"}\n');
+  const said = await apiJson('/chat/reveal', { method: 'POST', body: { project: project.path, turnId: 't-journal' } });
+  assert.equal(said.file, join(project.path, '.openfilm', 'logs', 't-journal.jsonl'));
+});

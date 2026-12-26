@@ -51,24 +51,43 @@ export async function smoke({ address, home, say = (line) => console.log(`[smoke
   const prompt = process.env.SMOKE_PROMPT
     ?? '项目的 assets 里有 demo.mp4（20 秒，1080p）。请给它建一部片子（film.html）：只保留素材的前 5 秒，加一行标题「Demo 片」，然后导出 1080p 的 mp4 到项目的 exports 文件夹，告诉我文件名。';
   const waitMs = Number(process.env.SMOKE_WAIT_MS ?? 10 * 60_000);
-  const said = await fetch(`${origin}/api/plugins/web-host/turns`, {
-    method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-key': key },
-    body: JSON.stringify({ project: project.path, thread: `smoke-${Date.now()}`, text: prompt }),
-  });
-  if (!said.ok) { console.error('[smoke] turn refused:', said.status, await said.text().catch(() => '')); throw new Error('the turn did not start'); }
+  /* the turn: through the plugin route. A question or a confirmation ends this HTTP stream ('suspended'):
+     the harness answers as the person would and reads on — the same lifetime the desktop shows */
   const lines = [];
-  const reader = said.body.pipeThrough(new TextDecoderStream()).getReader();
-  const clock = Date.now();
+  const thread = `smoke-${Date.now()}`;
+  const deadline = Date.now() + waitMs;
   let done = false;
-  for (;;) {
-    if (Date.now() - clock > waitMs) { say('waited too long for the stream'); break; }
-    const { value, done: over } = await Promise.race([
-      reader.read().then((r) => ({ value: r.value, done: r.done })),
-      new Promise((doneAt) => setTimeout(() => doneAt({ value: undefined, done: false }), 60_000)),
-    ]);
-    if (value) for (const line of value.split('\n')) if (line.trim()) { lines.push(line); say(line.slice(0, 160)); }
-    if (lines.some((l) => /"kind":\s*"(done|suspended)"/.test(l))) { done = true; break; }
-    if (over) break;
+  let route = '/turns';
+  let payload = { project: project.path, thread, text: prompt };
+  while (Date.now() < deadline) {
+    const said = await fetch(`${origin}/api/plugins/web-host${route}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-key': key },
+      body: JSON.stringify(payload),
+    });
+    if (!said.ok) { console.error('[smoke] turn refused:', said.status, await said.text().catch(() => '')); throw new Error('the turn did not start'); }
+    let asked = null;
+    const reader = said.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) {
+      const { value, done: over } = await reader.read();
+      if (over) break;
+      for (const line of value.split('\n')) {
+        if (!line.trim()) continue;
+        lines.push(line);
+        say(line.slice(0, 160));
+        let e = null;
+        try { e = JSON.parse(line); } catch { /* junk line */ }
+        if (!e) continue;
+        if (e.kind === 'done') done = true;
+        if (e.kind === 'question') asked = e;
+        if (e.kind === 'permission') asked = { requestId: e.requestId, permission: true };
+      }
+    }
+    if (!asked) break; // the stream ended without one: the turn is over
+    route = '/answer';
+    payload = asked.permission
+      ? { thread, requestId: asked.requestId, permission: null } // no options arrived yet: refuse politely
+      : { thread, requestId: asked.requestId, answers: { q1: { text: process.env.SMOKE_ANSWER ?? '好，继续吧。' } } };
+    say(`→ answering the agent (${asked.permission ? 'permission' : 'question'}) and reading on`);
   }
   if (keepNdjson) { writeFileSync(join(outDir, '05-turn.ndjson'), lines.join('\n') + '\n'); say('05-turn.ndjson written'); }
 

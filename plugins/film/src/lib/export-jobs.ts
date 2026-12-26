@@ -206,9 +206,10 @@ export async function cancelExport(projectId: string, jobId: string): Promise<vo
   await call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
 }
 
-/** Show the export's file in the system's file manager. */
-export async function revealExport(projectId: string, jobId: string): Promise<void> {
-  await call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}/reveal`, { method: 'POST', json: {} });
+/** Show the export's file in the system's file manager. The answer names the file, so a page with no
+ * file manager (the web edition) can take it as a download instead. */
+export async function revealExport(projectId: string, jobId: string): Promise<{ file?: string }> {
+  return call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}/reveal`, { method: 'POST', json: {} });
 }
 
 /** Open the export's file in the app the system opens it with. */

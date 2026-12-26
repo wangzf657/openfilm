@@ -20,11 +20,13 @@ import { execFile } from 'node:child_process';
 import { createReadStream, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join, resolve, sep } from 'node:path';
+import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { studioHomeDir } from 'openfilm/kernel/locations';
 import { HttpError, listProjects, moveToTrash, readJson, sharedHome } from 'openfilm/plugin-server';
 import { createChatDrafts } from '@openfilm/web-host/lib/chat-drafts.mjs';
+import { fileOf, logsDir } from '@openfilm/web-host/lib/chat-store.mjs';
 import { changes, dropHold, holdDir, ownChanges, snapshot, turnBefore } from '@openfilm/web-host/lib/file-changes.mjs';
 import {
   deleteConversation, describePaths, flushRunningTurn, keepSessions, loadChat, readLog, readSessions,
@@ -156,6 +158,21 @@ export default (studio) => {
       const asked = await body(req);
       return unsavedTurns(await projectFolder(asked.project), { except: Array.isArray(asked.except) ? asked.except : [] });
     },
+    /* the turn's record, for the chat's "in the file manager" — which a browser has none of: the page
+       gets the file's place and takes it as a download (A9). No turn: the logs folder, which has no
+       download — the page says so */
+    'POST /chat/reveal': async ({ req }) => {
+      const asked = await body(req);
+      const dir = await projectFolder(asked.project);
+      const turnId = String(asked.turnId ?? '');
+      if (turnId && /^[:\w-]{1,120}$/.test(turnId)) {
+        const file = join(logsDir(dir), `${fileOf(turnId)}.jsonl`);
+        try { if (statSync(file).isFile()) return { file }; } catch { /* no record of it */ }
+      }
+      mkdirSync(logsDir(dir), { recursive: true });
+      return { none: true };
+    },
+
     /* desktop:chat:log. The model-call record (withAgentRecord) belongs to the outside agents; the Python agent's
        comes with W3-8 */
     'POST /chat/log': async ({ req }) => {
@@ -259,11 +276,17 @@ export default (studio) => {
     },
 
     /* ── taking a file away (the desktop's revealPath, replaced by a download to the browser). Only a
-       file of a project Studio really has, named project id + relative path (A2 #5: a bare path would
-       hand out anything this user can read) ── */
+       file of a project Studio really has: `project` (an id) with a relative path, or an absolute path
+       that resolves inside one (A2 #5: a bare path would hand out anything this user can read) ── */
     'GET /download': async ({ res, url }) => {
-      const project = await studio.project(url.searchParams.get('project') ?? '');
-      const wanted = downloadTarget(project.path, url.searchParams.get('path') ?? '');
+      const given = url.searchParams.get('path') ?? '';
+      if (!given) throw new HttpError(400, 'which file?');
+      const named = url.searchParams.get('project') ?? '';
+      const projects = await listProjects();
+      const root = named ? (await studio.project(named)).path
+        : projects.map((p) => resolve(p.path)).find((r) => { const w = resolve(given); return w === r || w.startsWith(r + sep); });
+      if (!root) throw new HttpError(403, 'only a file of a project may be taken');
+      const wanted = downloadTarget(root, given);
       if (!wanted) throw new HttpError(403, 'the path must stay inside the project');
       let stat;
       try { stat = statSync(wanted); } catch { throw new HttpError(404, 'no such file in the project'); }

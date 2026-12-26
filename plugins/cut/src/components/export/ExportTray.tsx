@@ -1,4 +1,4 @@
-import { Ban, Check, CircleAlert, FolderOpen, Loader2, MoreHorizontal, Play, RotateCw, Share2, X } from 'lucide-react';
+import { Ban, Check, CircleAlert, Download, FolderOpen, Loader2, MoreHorizontal, Play, RotateCw, Share2, X } from 'lucide-react';
 import React from 'react';
 
 import { ContextMenu, Popover } from 'openfilm/studio/ui';
@@ -17,6 +17,10 @@ import { destinationAccessKey } from '../../lib/destination-access';
    library, server/export-history.mjs); a project with only earlier exports shows none. It stayed as "Export history"
    (River, 2026-12-12: "I closed the export history, how is it still there", then "closing makes it go").
    Session storage remembers which current cards were dismissed when the project tab is reopened. */
+/** the page runs on the machine whose files these are (the desktop host's own marker; the web
+ * edition's host has none) — lib/media-queue goes by the same one */
+const onThisMachine = typeof window !== 'undefined'
+  && (window as { openfilmHost?: { manyConnections?: true } }).openfilmHost?.manyConnections === true;
 const closedByProject = new Map<string, Set<string>>();
 const CLOSED_KEY = 'openfilm.exportTray.closed';
 function closedOf(projectId: string): Set<string> {
@@ -266,12 +270,12 @@ export const ExportTray = React.forwardRef<ExportTrayHandle, { projectId: string
                     </button>
                     <button
                       type="button"
-                      onClick={() => fileAction(revealExport(job.project || projectId, job.id))}
-                      title={t('exportTray.reveal')}
-                      aria-label={t('exportTray.reveal')}
+                      onClick={() => fileAction(takeOrReveal(job.project || projectId, job.id))}
+                      title={t(onThisMachine ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
+                      aria-label={t(onThisMachine ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
                       className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
                     >
-                      <FolderOpen size={13} />
+                      {onThisMachine ? <FolderOpen size={13} /> : <Download size={13} />}
                     </button>
                     {studioHost?.social && job.kind === 'video' && !(job.ask && 'clip' in job.ask && job.ask.clip)
                       && /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(job.outputs[0]) ? (

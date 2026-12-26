@@ -54,7 +54,7 @@ import { PROJECT_DIR, settleEarlierDir } from 'openfilm/kernel/project-folder';
 
 /** a turn's id (`local:…`) and the file it names (no `:`, which Windows does not allow in a name) */
 const ID = /^[\w:-]{1,120}$/;
-const fileOf = (id) => id.replace(/:/g, '-');
+export const fileOf = (id) => id.replace(/:/g, '-');
 /** the most of a log's events given at once, as they are shown (pictures' bytes left out): a longer log is given as
     its first line (the prompt) and its end, as the last of a very long turn is what explains how it ended */
 const EVENTS_READ_MAX = 8 * 1024 * 1024;
