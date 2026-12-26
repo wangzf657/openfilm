@@ -26,6 +26,28 @@ export function toAcpUpdate(e) {
 }
 
 /**
+ * One plain event as the shell says it to the page — the desktop's `LocalAgentEvent`
+ * (chat/src/lib/desktop-bridge.ts:100-108), the contract the C6 fixture holds the shim to. The
+ * turn's own bookkeeping (done seen, a failure said, a question holding the turn) comes back as
+ * flags: the stream's end synthesizes the `done` event itself.
+ * @returns {{ emit: object[], sawDone?: boolean, failure?: string, awaiting?: boolean }}
+ */
+export function toShellEvent(key, e) {
+  if (e.kind === 'done') return { emit: [], sawDone: true };
+  if (e.kind === 'error') return { emit: [], failure: String(e.error ?? 'the agent failed') };
+  if (e.kind === 'suspended') return { emit: [], awaiting: true };
+  if (e.kind === 'exit') return { emit: [{ key, kind: 'exit', code: e.code ?? 0, stderr: String(e.stderr ?? '') }] };
+  if (e.kind === 'question') {
+    return { emit: [{ key, kind: 'question', requestId: String(e.requestId), message: String(e.message ?? ''), toolCallId: e.toolCallId ?? null, questions: e.questions ?? [] }] };
+  }
+  if (e.kind === 'permission') {
+    return { emit: [{ key, kind: 'permission', requestId: String(e.requestId), params: e.params ?? { options: [] } }] };
+  }
+  const update = toAcpUpdate(e);
+  return update ? { emit: [{ key, kind: 'update', update }] } : { emit: [] };
+}
+
+/**
  * The stream arrives in arbitrary chunks: one JSON event per line. Feed the bytes' text in, get a
  * call per whole line (partial lines wait for their rest; junk lines are dropped, as before).
  */

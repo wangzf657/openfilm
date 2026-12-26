@@ -1,0 +1,22 @@
+{
+  "provenance": "C6 契约夹具，按桌面源代码手工建成（A6 偏离：离线无官方安装包可录）。事件种类与必填字段以 apps/desktop/chat/src/lib/desktop-bridge.ts:100-108 的 LocalAgentEvent 为准；垫片一侧的形状来自 shell/bridge-web-protocol.mjs 的 toShellEvent/toAcpUpdate；Python 侧事件形状来自 apps/agent/app/main.py。2026-12-26。",
+  "contract": {
+    "file": "apps/desktop/chat/src/lib/desktop-bridge.ts:100-108",
+    "kinds": ["update", "permission", "question", "stalled", "exit", "done"]
+  },
+  "situations": [
+    { "kind": "update", "sessionUpdate": "agent_message_chunk", "service": { "kind": "text", "text": "你好" }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "你好" } } } },
+    { "kind": "update", "sessionUpdate": "agent_thought_chunk", "service": { "kind": "thinking", "text": "想一想" }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "想一想" } } } },
+    { "kind": "update", "sessionUpdate": "tool_call", "service": { "kind": "tool_call", "id": "t1", "title": "execute", "tool": "execute", "input": { "command": "ffmpeg -i a.mp4" } }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "tool_call", "toolCallId": "t1", "title": "execute", "kind": "execute", "status": "in_progress", "rawInput": { "command": "ffmpeg -i a.mp4" } } } },
+    { "kind": "update", "sessionUpdate": "tool_call_update", "service": { "kind": "tool_result", "id": "t1", "output": "好了" }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed", "content": [{ "type": "text", "text": "好了" }], "rawOutput": { "content": [{ "type": "text", "text": "好了" }] } } } },
+    { "kind": "update", "sessionUpdate": "tool_call_update (failed)", "service": { "kind": "tool_result", "id": "t1", "status": "failed", "output": "不行" }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "failed", "content": [{ "type": "text", "text": "不行" }], "rawOutput": { "content": [{ "type": "text", "text": "不行" }] } } } },
+    { "kind": "update", "sessionUpdate": "plan", "service": { "kind": "plan", "entries": [{ "step": "剪", "status": "in_progress" }] }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "plan", "entries": [{ "step": "剪", "status": "in_progress" }] } } },
+    { "kind": "update", "sessionUpdate": "notice", "service": { "kind": "notice", "text": "记一笔" }, "shim": { "key": "s1", "kind": "update", "update": { "sessionUpdate": "notice", "message": "记一笔" } } },
+    { "kind": "permission", "service": { "kind": "permission", "requestId": "p1", "params": { "title": "[curl] curl https://example.com", "options": [{ "optionId": "allow", "name": "Allow", "kind": "allow_once" }, { "optionId": "deny", "name": "Skip", "kind": "reject_once" }] } }, "shim": { "key": "s1", "kind": "permission", "requestId": "p1", "params": { "title": "[curl] curl https://example.com", "options": [{ "optionId": "allow", "name": "Allow", "kind": "allow_once" }, { "optionId": "deny", "name": "Skip", "kind": "reject_once" }] } } },
+    { "kind": "question", "service": { "kind": "question", "requestId": "q1", "message": "要继续吗", "toolCallId": null, "questions": [{ "id": "q1", "question": "要继续吗", "header": null, "options": [], "customId": "q1", "multi": false }] }, "shim": { "key": "s1", "kind": "question", "requestId": "q1", "message": "要继续吗", "toolCallId": null, "questions": [{ "id": "q1", "question": "要继续吗", "header": null, "options": [], "customId": "q1", "multi": false }] } },
+    { "kind": "exit", "service": { "kind": "exit", "code": 1, "stderr": "boom" }, "shim": { "key": "s1", "kind": "exit", "code": 1, "stderr": "boom" } },
+    { "kind": "done", "how": "流结束由 pump 合成（服务 done 行只记账），成功形状如下", "service": { "kind": "done" }, "shim": { "key": "s1", "kind": "done", "turnId": "turn-1", "ok": true, "stopReason": "end_turn" } },
+    { "kind": "done (failure)", "how": "服务的 error 行 → 流结束合成失败 done（桌面的 LocalAgentFailure）", "service": { "kind": "error", "error": "model unreachable" }, "shim": { "key": "s1", "kind": "done", "turnId": "turn-1", "ok": false, "error": "model unreachable" } },
+    { "kind": "stalled", "absent": true, "why": "桌面特有：ACP 的 session/prompt 一步超时未答（等进程的中间态）。Web 的一回合是一次 fetch 流：要么来事件要么报错（失败以 done{ok:false} 到），没有这个中间态可报" }
+  ]
+}

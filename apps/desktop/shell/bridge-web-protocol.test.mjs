@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createLineSplitter, parseEvent, toAcpUpdate } from './bridge-web-protocol.mjs';
+import { createLineSplitter, parseEvent, toAcpUpdate, toShellEvent } from './bridge-web-protocol.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -106,5 +106,40 @@ test('the shim answers every openfilmNative member the desktop bridge calls', ()
     assert.doesNotMatch(desktop, new RegExp(`native\\.${name}\\(`), `native.${name}() is called bare in bridge.desktop.ts — the shim needs it`);
     assert.match(desktop, new RegExp(`native\\.${name}\\s*[?!]|if \\(native\\.${name}\\)|: native\\.${name}[,}]`),
       `native.${name} has no guard or pass-through in bridge.desktop.ts — the shim needs it`);
+  }
+});
+
+/* ── the C6 contract fixture (docs/phase1/c6-fixture.json): every event kind the desktop's shell
+   says to the page, the shim says too, same required fields (types per
+   chat/src/lib/desktop-bridge.ts:100-108). Built from the desktop's source — no official installer
+   to record offline (the A6 deviation) ── */
+test('the contract fixture holds: each desktop event kind, the shim says the same in the same situation', () => {
+  const fixture = JSON.parse(readFileSync(join(HERE, '..', '..', '..', 'docs', 'phase1', 'c6-fixture.json'), 'utf8'));
+  const kinds = new Set(fixture.situations.filter((s) => !s.absent).map((s) => s.kind.replace(/ \(.+\)$/, '')));
+  for (const wanted of fixture.contract.kinds) {
+    assert.ok(kinds.has(wanted) || fixture.situations.some((s) => s.absent && s.kind === wanted),
+      `the contract's ${wanted} is in the fixture, or said absent with a why`);
+  }
+  for (const situation of fixture.situations) {
+    if (situation.absent) continue; // `stalled`: no web situation, its why is in the fixture
+    const said = toShellEvent('s1', situation.service);
+    const done = situation.kind.startsWith('done');
+    const failure = situation.kind.includes('failure');
+    const shim = done
+      ? (failure ? { key: 's1', kind: 'done', turnId: 'turn-1', ok: false, error: said.failure } : { key: 's1', kind: 'done', turnId: 'turn-1', ok: true, stopReason: 'end_turn' })
+      : said.emit[0];
+    assert.deepEqual(shim, situation.shim, `${situation.kind}${situation.sessionUpdate ? ` (${situation.sessionUpdate})` : ''}: the shim's shape`);
+    /* the required fields' types, as the contract says them */
+    if (shim.kind === 'permission') {
+      assert.equal(typeof shim.requestId, 'string');
+      assert.ok(Array.isArray(shim.params.options) && shim.params.options.every((o) => typeof o.optionId === 'string' && typeof o.name === 'string' && typeof o.kind === 'string'));
+    }
+    if (shim.kind === 'question') {
+      assert.equal(typeof shim.requestId, 'string');
+      assert.equal(typeof shim.message, 'string');
+      assert.equal(shim.toolCallId === null || typeof shim.toolCallId === 'string', true);
+      assert.ok(Array.isArray(shim.questions));
+    }
+    if (shim.kind === 'update') assert.equal(typeof shim.update.sessionUpdate, 'string');
   }
 });

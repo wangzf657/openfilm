@@ -11,7 +11,7 @@
  * file-input upload), `pathForFile` → '' (its bytes are uploaded instead).
  */
 import type { HostAgent, HostConversationEdit, HostConversationList, HostProjectConversations } from 'openfilm/studio-ui/lib/host.ts';
-import { createLineSplitter, parseEvent, toAcpUpdate } from './bridge-web-protocol.mjs';
+import { createLineSplitter, parseEvent, toShellEvent } from './bridge-web-protocol.mjs';
 
 type Listener<T> = (value: T) => void;
 type Stop = () => void;
@@ -128,28 +128,18 @@ async function pump(key: string, res: Response, turnId: string | null): Promise<
   const lines = createLineSplitter((line: string) => {
     const e = parseEvent(line) as Record<string, unknown> | null;
     if (!e) return;
-    if (e.kind === 'done') { sawDone = true; return; }
-    if (e.kind === 'error') { failure = String(e.error ?? 'the agent failed'); return; }
-    if (e.kind === 'suspended') {
+    // the plain event as the shell says it (the same mapping the C6 fixture holds the shim to)
+    const said = toShellEvent(key, e);
+    if (said.sawDone) sawDone = true;
+    if (said.failure !== undefined) failure = said.failure;
+    if (said.awaiting) {
       // the turn stopped at a question or a confirmation: the answer resumes it on the same session
       // key, and the done comes only when that continuation ends (the desktop's process stays alive
       // through a question — this is the same lifetime, over two HTTP streams)
       const session = sessions.get(key);
       if (session) session.awaiting = true;
-      return;
     }
-    if (e.kind === 'exit') {
-      for (const listener of [...agentEvents]) listener({ key, kind: 'exit', code: e.code ?? 0, stderr: String(e.stderr ?? '') });
-      return;
-    }
-    if (e.kind === 'question' || e.kind === 'permission') {
-      for (const listener of [...agentEvents]) listener(e.kind === 'question'
-        ? { key, kind: 'question', requestId: String(e.requestId), message: String(e.message ?? ''), toolCallId: (e.toolCallId as string | null) ?? null, questions: e.questions ?? [] }
-        : { key, kind: 'permission', requestId: String(e.requestId), params: e.params ?? { options: [] } });
-      return;
-    }
-    const update = toAcpUpdate(e);
-    if (update) for (const listener of [...agentEvents]) listener({ key, kind: 'update', update });
+    for (const one of said.emit) for (const listener of [...agentEvents]) listener(one as AgentEvent);
   });
   for (;;) {
     const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined as string | undefined }));
