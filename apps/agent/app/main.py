@@ -335,6 +335,16 @@ def _from_updates(chunk: dict) -> list[str]:
 
 def _question_event(asked) -> dict:
     value = getattr(asked, "value", asked)
+    # a command waiting for its allow (C7): the chat's permission card takes an ACP-shaped params
+    if isinstance(value, dict) and isinstance(value.get("permission"), dict):
+        confirm = value["permission"]
+        return {
+            "kind": "permission", "requestId": str(getattr(asked, "id", "")) or uuid.uuid4().hex,
+            "params": {"title": f"[{confirm.get('reason', 'command')}] {confirm.get('title', '')}", "options": [
+                {"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+                {"optionId": "deny", "name": "Skip", "kind": "reject_once"},
+            ]},
+        }
     text = _text_of(value) or str(value)
     return {
         "kind": "question", "requestId": str(getattr(asked, "id", "")) or uuid.uuid4().hex,

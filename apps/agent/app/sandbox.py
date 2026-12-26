@@ -14,6 +14,9 @@ from pathlib import Path
 
 from deepagents.backends.protocol import ExecuteResponse, FileDownloadResponse, FileUploadResponse
 from deepagents.backends.sandbox import BaseSandbox
+from langgraph.types import interrupt
+
+from .confirm import needs_confirm
 
 # On Windows the `bash` on the PATH may be WSL's (C:\Windows\System32\bash.exe), whose drives
 # and PATH are wrong. Pick in order: OPENFILM_GIT_BASH → the usual Git install spots → a bash
@@ -155,6 +158,19 @@ class WorkspaceSandbox(BaseSandbox):
         return super().glob(pattern, self._as_tool_path(path))
 
     def execute(self, command: str, *, timeout: int | None = None) -> ExecuteResponse:
+        # a command of the confirm table (C7) stops for the person first: the interrupt suspends the
+        # turn (a `permission` event), /answer resumes it and this tool runs again from its start,
+        # where the same rule matches and interrupt() now returns the answer. Outside a turn's graph
+        # (a direct call, a test) there is nobody to ask, so the command runs free.
+        reason = needs_confirm(command)
+        if reason:
+            try:
+                said = interrupt({"permission": {"title": command, "reason": reason}})
+            except RuntimeError:
+                said = "allow"
+            if said != "allow":
+                return ExecuteResponse(
+                    output=f"the person did not allow this command ({reason}); go on without it", exit_code=126, truncated=False)
         limit = timeout or self.timeout
         shell = _shell()
         # a pipe keeps only its last command's exit code unless the shell says otherwise (2026-12-26:

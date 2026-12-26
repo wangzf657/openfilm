@@ -17,6 +17,8 @@
 | X9 | `docs/superpowers/` 不入库（`.git/info/exclude` 本地排除） | 架构说明 3.3 内嵌真实密钥表，进 git 历史就得全部作废重申请；运行时正本在 `.env.local`（同样忽略） |
 | X10 | 顶栏“下载桌面版”提示（A3）、聊天模式开关（hasModes）**不改上游** | 实测条件 `!studioHost`、`Boolean(studioHost?.conversations)` 已经覆盖 Web 情形；改动登记文件里把这两条标为“不需要” |
 | X11 | 阶段 0 内修掉三处上游 Windows 缺陷（W7 生产代码一处、W8/W9 测试各一处） | “先验证后删除”约束的是**不删**上游代码；Web 版宿主明确要跑 Windows，W7 是真缺陷（`path.join()` 的 `\` 被 `cleanName` 换成空格，存图必错位），W8/W9 是测试在本机的可比性与健壮性（绝对 GIT_INDEX_FILE 丢索引、ffmpeg 句柄延迟释放）。三处都登记进 web-patches.md，供上游合并时对照 |
+| X12 | C7 命令确认规则**自拟**（总计划指定抄 `batch-confirm.mjs` 的表不存在） | 通读后证实该文件是社交上传确认对话框，无命令规则；桌面智能体的权限询问来自各家 CLI 自己（ACP）。规则表改为对齐 D4 边界自拟（出网/装包/机器改动三类，做片工具放行），表与流程在 `docs/phase1/c7-rules.zh-CN.md`，`interrupt`→`permission` 事件→`/answer` 续跑复用 A2 的机制 |
+| X13 | C10 本机配音插件免密钥、排在服务清单末位（order 123），`voice`/`tts` 两个动词照 `plugins/azure` 的收发形状 | 总计划 D15 定给阶段 1；Windows System.Speech 经 PowerShell 调用（脚本过 `-File`，正文走 UTF-8 文件，规避引号转义）；macOS/Linux 按计划留待以后；e2e 的免密钥集合（OPEN）加 `local-tts` |
 
 ## 执行中修正过的事实（与总计划/阶段 0 计划初稿不同处）
 
@@ -25,3 +27,4 @@
 3. Windows 上 `shutil.which('bash')` 命中 WSL bash，沙箱必须显式挑 Git Bash。
 4. 插件的 server.mjs **必然**跑在插件宿主进程（programIn 规则），不是“声明了 program 才跑”；阶段 0 计划任务 5 的表述据此修正。
 5. 上游 e2e（app-mode）在页面加载前预置 `window.openfilmHost` 桩，bridge.desktop 需要保护性判断（web-patches W4）。
+6. `desktop/src/batch-confirm.mjs` **不是命令确认规则**（总计划与代码地图的标注错误）：它是社交平台批量上传的确认对话框；规则在各家智能体 CLI 内部。C7 的表据此自拟（见 X12）。
