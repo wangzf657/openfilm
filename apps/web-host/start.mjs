@@ -14,6 +14,10 @@
  * asked to stop, and the smoke fails when a process that says openfilm and started since then is still running
  * (lib/strays.mjs). A Studio there from before is never touched. A smoke opens no page, and the address it says
  * carries no key: its output is read from a log.
+ *
+ * `--walk` runs the mainline walkthrough (e2e/web-host/walk-mainline.mjs) the same way: one command brings the stack
+ * up, drives a browser through the B1–B17 rows, and closes everything; the exit status carries the walk's verdict,
+ * its screenshots stay under .dev/walk/, and the address it says carries no key.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -32,6 +36,7 @@ const VENV_PY = join(AGENT_DIR, ...(process.platform === 'win32'
 const CLI_BIN = join(ROOT, 'apps', 'web-host', 'node_modules', '.bin'); // the openfilm command's shims (the sandbox's PATH)
 const PORT = { studio: Number(process.env.OPENFILM_STUDIO_PORT ?? 4747), agent: Number(process.env.OPENFILM_AGENT_PORT ?? 8787) };
 const SMOKE = process.argv.includes('--smoke');
+const WALK = process.argv.includes('--walk');
 /** When this process began (ms): what the smoke may not leave running is what says openfilm and started since then */
 const BEGAN = performance.timeOrigin;
 
@@ -39,9 +44,11 @@ const say = (text) => console.log(`[start] ${text}`);
 const die = (text) => { console.error(`[start] ${text}`); process.exit(1); };
 
 if (process.argv.includes('--help')) {
-  console.log(`用法：node start.mjs [--smoke]
+  console.log(`用法：node start.mjs [--smoke|--walk]
   --smoke   起服务后跑一次“做一片”冒烟（e2e/web-host/smoke-turn.mjs），结束收掉所有服务；
             冒烟自己起的另一个 Studio 会收掉，结束后还有本次起的进程在跑就判不过
+  --walk    起服务后跑一遍主线走查（e2e/web-host/walk-mainline.mjs，B1–B17 每行一次往返），
+            结束同样收掉所有服务；截图与 walk.json 落在 .dev/walk/
   环境变量：OPENFILM_STUDIO_PORT（默认 4747）、OPENFILM_AGENT_PORT（默认 8787）、
             OPENFILM_NO_OPEN=1（只打印地址不开浏览器）、OPENFILM_NODE22（Node 22 的 node.exe 或它所在的目录）
   密钥：仓库根 .env.local（MODEL、MODEL_BASE_URL、MODEL_KEY 必填，AGENT_TOKEN 缺了自动生成）`);
@@ -216,7 +223,7 @@ async function close() {
   say('收尾：先关 Studio，再结束 Python 服务');
   try { await studio?.close(); } catch { /* it was already gone */ }
   killAgentTree();
-  if (SMOKE) {
+  if (SMOKE || WALK) {
     await quitStrayStudio();
     if (await reportStrays()) exitStatus = 1;
   }
@@ -286,10 +293,10 @@ studio = await startStudio({
   }),
 });
 const address = `${studio.origin}/open?key=${studio.key}`;
-/* a smoke's output is written to a log, and nobody is at a page: the key stays out of what it says, and no page is opened */
-const shown = SMOKE ? `${studio.origin}/open?key=<hidden>` : address;
+/* a smoke's or a walk's output is written to a log, and nobody is at a page: the key stays out of what it says, and no page is opened */
+const shown = SMOKE || WALK ? `${studio.origin}/open?key=<hidden>` : address;
 say(`打开：${shown}`);
-if (!SMOKE && process.env.OPENFILM_NO_OPEN !== '1') {
+if (!SMOKE && !WALK && process.env.OPENFILM_NO_OPEN !== '1') {
   const opener = process.platform === 'win32'
     ? spawn('cmd', ['/c', 'start', '', address], { stdio: 'ignore', windowsHide: true })
     : spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [address], { stdio: 'ignore' });
@@ -298,7 +305,8 @@ if (!SMOKE && process.env.OPENFILM_NO_OPEN !== '1') {
 for (const name of ['SIGINT', 'SIGTERM']) process.on(name, () => void close());
 process.on('uncaughtException', (e) => { console.error(e); void close(); });
 
-/* the smoke (A4): one command — start everything, make a film through the agent, collect */
+/* the smoke (A4): one command — start everything, make a film through the agent, collect.
+   The walkthrough (A5) runs the same way, its rows instead of a single turn */
 if (SMOKE) {
   const { smoke } = await import('../../e2e/web-host/smoke-turn.mjs');
   try {
@@ -309,4 +317,15 @@ if (SMOKE) {
     exitStatus = 1;
   }
   await close(); // ends the process: with the verdict above, lowered further if it left something running
+}
+if (WALK) {
+  const { walk } = await import('../../e2e/web-host/walk-mainline.mjs');
+  try {
+    const said = await walk({ address, say: (text) => console.log(`[walk] ${text}`) });
+    exitStatus = said.ok ? 0 : 1;
+  } catch (e) {
+    console.error('[start] the walk failed:', e?.message ?? e);
+    exitStatus = 1;
+  }
+  await close();
 }
