@@ -76,7 +76,7 @@ def main() -> int:
 
     def expect_file(project_path: str, pattern: str) -> str | None:
         base = Path(project_path)
-        if pattern.endswith("/*.mp4") or "/" not in pattern.replace("\\", "/"):
+        if any(ch in pattern for ch in "*?["):
             hits = sorted(base.glob(pattern))
             return str(hits[-1]) if hits else None
         hit = base / pattern
