@@ -31,6 +31,16 @@ def thinking_of(effort: str | None, base_url: str) -> dict:
     return {"extra_body": {"thinking": {"type": "enabled" if on else "disabled"}}} if any(h in base_url for h in THINKING_BODY_ENDPOINTS) else {}
 
 
+def ask_model(light: bool = False, effort: str | None = None):
+    """The one-shot model Studio's own work uses (subtitle translation; C5): no tools, no project,
+    the lightest thinking when the work is light. The endpoint is the same three values."""
+    base_url = os.environ.get("MODEL_BASE_URL", "")
+    return ChatOpenAI(
+        model=_required("MODEL"), base_url=_required("MODEL_BASE_URL"), api_key=_required("MODEL_KEY"),
+        **thinking_of(effort or ("off" if light else None), base_url),
+    )
+
+
 def build(project: str, *, session: str | None = None, checkpointer=None, backend=None, effort: str | None = None):
     """project: the project folder's absolute path. session: the turn's OPENFILM_SESSION (what the
     command line writes its turn journal with). backend: an existing WorkspaceSandbox, when the

@@ -17,12 +17,12 @@ from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from .agent import build
+from .agent import ask_model, build
 from .sandbox import WorkspaceSandbox
 
 TOKEN = os.environ.get("AGENT_TOKEN")
@@ -176,6 +176,51 @@ async def cancel(body: dict, request: Request) -> dict:
         if sandbox:
             await asyncio.to_thread(sandbox.stop_running)
     return {"ok": True}
+
+
+class Ask(BaseModel):
+    text: str
+    images: list[dict[str, str]] | None = None
+    light: bool = False
+    effort: str | None = None
+
+
+@app.post("/ask")
+async def ask(body: Ask, request: Request) -> StreamingResponse:
+    """One question, one text answer: Studio's own work (subtitle translation, C5). The project's
+    files are never touched — there is no tool here."""
+    _check(request)
+    model = ask_model(body.light, body.effort)
+
+    async def said() -> AsyncIterator[str]:
+        try:
+            async for piece in model.astream(_ask_message(body)):
+                text = _piece_text(piece)
+                if text:
+                    yield _line({"kind": "text", "text": text})
+            yield _line({"kind": "done", "ok": True})
+        except Exception as error:
+            yield _line({"kind": "error", "error": f"{type(error).__name__}: {error}"})
+
+    return StreamingResponse(said(), media_type="application/x-ndjson")
+
+
+def _ask_message(body: Ask) -> HumanMessage:
+    """The question as a LangChain message (astream takes messages, not the wire's dicts)."""
+    parts = body.images or []
+    if not parts:
+        return HumanMessage(content=body.text)
+    return HumanMessage(content=[{"type": "text", "text": body.text}]
+                         + [{"type": "image_url", "image_url": {"url": f"data:{p.get('mimeType', 'image/png')};base64,{p.get('data', '')}"}} for p in parts])
+
+
+def _piece_text(piece) -> str:
+    content = getattr(piece, "content", "")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(str(b.get("text", "")) for b in content if isinstance(b, dict) and b.get("type") == "text")
+    return ""
 
 
 @app.get("/healthz")

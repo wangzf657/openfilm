@@ -1,3 +1,4 @@
+import json
 import os
 
 import pytest
@@ -61,3 +62,15 @@ def test_the_model_log_lands_beside_the_turns_journal(tmp_path, monkeypatch):
     assert good is not None and good.name == "t-1.model.jsonl" and good.parent == tmp_path / ".openfilm" / "logs"
     assert main._model_log(str(tmp_path), "../escape") is None
     assert main._model_log(str(tmp_path), None) is None
+
+
+def test_ask_answers_once_without_tools(tmp_path, monkeypatch):
+    # W2-8: Studio's own work (a translation) is one question, one text answer, no project files.
+    monkeypatch.setattr(main, "TOKEN", None)
+    with TestClient(app) as client:
+        said = client.post("/ask", json={"text": "Answer in one short sentence: what is 1+1?"})
+        assert said.status_code == 200
+        events = [json.loads(line) for line in said.text.splitlines() if line.strip()]
+        assert events[-1]["kind"] == "done"
+        text = "".join(e.get("text", "") for e in events if e["kind"] == "text")
+        assert text.strip()

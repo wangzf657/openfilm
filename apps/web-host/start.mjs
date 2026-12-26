@@ -186,6 +186,33 @@ studio = await startStudio({
   openBrowser: () => {}, // the address is opened below instead
   openPath: () => {}, // a browser has no "open with the system's app"
   editorDir: SHELL_DIST, // an absolute path is required: a relative one 404s the assets (02-facts 14)
+  /* Studio's own model work (subtitle translation; the desktop's studio-process.mjs:107), one shot
+     to the Python service's /ask, the pieces as they come (C5) */
+  askAgent: (text, signal, model, images, onText, { light = false } = {}) => new Promise((resolve, reject) => {
+    const stop = new AbortController();
+    const done = () => { signal?.removeEventListener('abort', cancel); };
+    const cancel = () => { stop.abort(); done(); reject(signal?.reason ?? new Error('stopped')); };
+    signal?.addEventListener('abort', cancel, { once: true });
+    fetch(`${process.env.AGENT_URL}/ask`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-agent-token': process.env.AGENT_TOKEN ?? '' },
+      body: JSON.stringify({ text, light, ...(model?.effort ? { effort: model.effort } : {}), ...(Array.isArray(images) && images.length ? { images } : {}) }),
+      signal: stop.signal,
+    }).then(async (res) => {
+      if (!res.ok || !res.body) throw new Error(`the agent service answered ${res.status}`);
+      let whole = '';
+      for await (const chunk of res.body.pipeThrough(new TextDecoderStream())) {
+        for (const line of chunk.split('\n')) {
+          if (!line.trim()) continue;
+          let said;
+          try { said = JSON.parse(line); } catch { continue; }
+          if (said.kind === 'text') { whole += said.text; onText?.(said.text); }
+          if (said.kind === 'error') throw new Error(String(said.error ?? 'the agent did not answer'));
+        }
+      }
+      done();
+      resolve(whole);
+    }).catch((e) => { done(); reject(signal?.aborted ? signal?.reason ?? new Error('stopped') : e); });
+  }),
 });
 const address = `${studio.origin}/open?key=${studio.key}`;
 say(`打开：${address}`);
