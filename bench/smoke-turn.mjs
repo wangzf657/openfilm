@@ -13,14 +13,18 @@
  *   4. run the film skill's own check (`openfilm film look`) in the project and require it green.
  * Environment: SMOKE_PROMPT, SMOKE_WAIT_MS (default 10 min — a render takes a while).
  */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { join, resolve } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
 /** the openfilm command, as a node entry (works without a shell) */
 const CLI = join(ROOT, 'apps', 'web-host', 'node_modules', 'openfilm', 'bin', 'openfilm.mjs');
+/** An address carries the Studio's key: hidden wherever this file says or keeps one. */
+const hidden = (text) => text.replace(/key=[^&\s]+/g, 'key=<hidden>');
 
 export async function smoke({ address, home, say = (line) => console.log(`[smoke] ${line}`), outDir = 'docs/phase0', keepNdjson = true }) {
   const origin = new URL(address).origin;
@@ -51,38 +55,31 @@ export async function smoke({ address, home, say = (line) => console.log(`[smoke
   const prompt = process.env.SMOKE_PROMPT
     ?? '项目的 assets 里有 demo.mp4（20 秒，1080p）。请给它建一部片子（film.html）：只保留素材的前 5 秒，加一行标题「Demo 片」，然后导出 1080p 的 mp4 到项目的 exports 文件夹，告诉我文件名。';
   const waitMs = Number(process.env.SMOKE_WAIT_MS ?? 10 * 60_000);
-  /* the turn: through the plugin route. A question or a confirmation ends this HTTP stream ('suspended'):
-     the harness answers as the person would and reads on — the same lifetime the desktop shows */
+  /* the turn: through the plugin route, its stream read as it comes over node:http (postStream below). A question or
+     a confirmation ends this HTTP stream ('suspended'): the harness answers as the person would and reads on — the
+     same lifetime the desktop shows */
   const lines = [];
   const thread = `smoke-${Date.now()}`;
   const deadline = Date.now() + waitMs;
   let done = false;
   let route = '/turns';
   let payload = { project: project.path, thread, text: prompt };
-  while (Date.now() < deadline) {
-    const said = await fetch(`${origin}/api/plugins/web-host${route}`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-key': key },
-      body: JSON.stringify(payload),
-    });
-    if (!said.ok) { console.error('[smoke] turn refused:', said.status, await said.text().catch(() => '')); throw new Error('the turn did not start'); }
+  for (;;) {
+    /** @type {{ requestId?: string, permission?: boolean, answers?: Record<string, unknown> } | null} */
     let asked = null;
-    const reader = said.body.pipeThrough(new TextDecoderStream()).getReader();
-    for (;;) {
-      const { value, done: over } = await reader.read();
-      if (over) break;
-      for (const line of value.split('\n')) {
-        if (!line.trim()) continue;
-        lines.push(line);
-        say(line.slice(0, 160));
-        let e = null;
-        try { e = JSON.parse(line); } catch { /* junk line */ }
-        if (!e) continue;
-        if (e.kind === 'done') done = true;
-        if (e.kind === 'question') asked = e;
-        if (e.kind === 'permission') asked = { requestId: e.requestId, permission: true };
-      }
-    }
-    if (!asked) break; // the stream ended without one: the turn is over
+    const status = await postStream(`${origin}/api/plugins/web-host${route}`, { 'content-type': 'application/json', 'x-studio-key': key }, JSON.stringify(payload), deadline, (raw) => {
+      const line = hidden(raw); // an address an event repeats carries the Studio's key: not for the log, nor the record
+      lines.push(line);
+      say(line.slice(0, 160));
+      let e = null;
+      try { e = JSON.parse(line); } catch { /* junk line */ }
+      if (!e) return;
+      if (e.kind === 'done') done = true;
+      if (e.kind === 'question') asked = e;
+      if (e.kind === 'permission') asked = { requestId: e.requestId, permission: true };
+    });
+    if (status !== 200) { console.error('[smoke] turn refused:', status); throw new Error('the turn did not start'); }
+    if (!asked || Date.now() >= deadline) break; // the stream ended without one: the turn is over
     route = '/answer';
     payload = asked.permission
       ? { thread, requestId: asked.requestId, permission: null } // no options arrived yet: refuse politely
@@ -107,15 +104,77 @@ export async function smoke({ address, home, say = (line) => console.log(`[smoke
   say(`events: ${lines.length}, done: ${done}, built: ${built}, render/look: ${rendered || looked}, error: ${error ? error.error.slice(0, 120) : 'none'}`);
   say(`exports: ${exportsList.join(', ') || '(empty)'}`);
 
+  /* the skill's own check, run the way a person at a terminal does — while this process keeps serving. Under
+     `start.mjs --smoke` the Studio the host runs is this process's own, and it is the one the command must find
+     (run.json): waited for synchronously, this process could not answer the command's first question
+     (client.mjs running, /api/health), the command found no Studio, started one of its own in the background, and
+     that one outlived the smoke — six runs, eighteen processes (docs/phase0/05-turn.zh-CN.md, S2) */
   let look = null;
   if (exportsList.length || built) {
-    const run = spawnSync(process.execPath, [CLI, 'film', 'look', '0.5', '3'], { cwd: project.path, encoding: 'utf8', timeout: 5 * 60_000 });
-    look = { code: run.status, tail: `${run.stdout}\n${run.stderr}`.trim().split(/\r?\n/).slice(-4).join(' | ') };
+    const run = await runCommand(['film', 'look', '0.5', '3'], project.path, 5 * 60_000);
+    look = { code: run.code, tail: `${hidden(run.out)}\n${hidden(run.err)}`.trim().split(/\r?\n/).slice(-4).join(' | ') };
+    /* it did not find the host's Studio and started another (client.mjs ensureStudio; main.mjs on the port taken) */
+    look.elsewhere = /Starting OpenFilm Studio|is not free; Studio takes another/.test(run.out + run.err);
     say(`film look: exit ${look.code} — ${look.tail}`);
+    if (look.elsewhere) say('film look did not find the host\'s Studio and started one of its own: this run does not pass (the host collects the other Studio)');
   }
-  const ok = done && throughOpenfilm && exportsList.length > 0 && (look?.code === 0);
+  const ok = done && throughOpenfilm && exportsList.length > 0 && (look?.code === 0) && !look?.elsewhere;
   say(ok ? 'SMOKE OK' : 'SMOKE FAILED');
   return { ok, project, prompt, lines, events, exportsList, look, built, rendered, looked, done, error };
+}
+
+/**
+ * The openfilm command, run and waited for while this process's loop stays free (never spawnSync: under the host,
+ * Studio serves from this very process). `code` -1 when it could not be started.
+ * @param {string[]} args @param {string} cwd @param {number} waitMs
+ * @returns {Promise<{ code: number, out: string, err: string }>}
+ */
+function runCommand(args, cwd, waitMs) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [CLI, ...args], { cwd, windowsHide: true });
+    const timer = setTimeout(() => child.kill(), waitMs);
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (c) => { out += c; });
+    child.stderr.on('data', (c) => { err += c; });
+    const end = (code) => { clearTimeout(timer); done({ code, out, err }); };
+    child.once('error', (e) => { err += `\n${e.message}`; end(-1); });
+    child.once('close', (code) => end(code ?? -1)); // close, not exit: the last of what it said has been read
+  });
+}
+
+/**
+ * A POST whose answer is read as it comes, each of its lines to `onLine`, over node:http — not fetch: undici gives
+ * up on a body that sends nothing for 300 seconds, and a turn can sit silent that long inside one long command (the
+ * host's own hop learned it: docs/web-patches.md W17). At `until` the stream is let go of and what came is kept.
+ * Resolves with the status; rejects when the route could not be reached or cut the stream.
+ * @param {string} url @param {Record<string, string>} headers @param {string} payload @param {number} until
+ * @param {(line: string) => void} onLine
+ * @returns {Promise<number>}
+ */
+function postStream(url, headers, payload, until, onLine) {
+  return new Promise((done, broke) => {
+    const up = new URL(url);
+    let letGo = false;
+    const call = request({ hostname: up.hostname, port: up.port, path: `${up.pathname}${up.search}`, method: 'POST', headers }, (said) => {
+      const decoder = new StringDecoder('utf8'); // a character cut across two chunks is read whole
+      let rest = '';
+      const take = (text) => {
+        const at = text.lastIndexOf('\n');
+        if (at < 0) { rest += text; return; }
+        for (const line of `${rest}${text.slice(0, at)}`.split('\n')) onLine(line);
+        rest = text.slice(at + 1);
+      };
+      said.on('data', (chunk) => take(decoder.write(chunk)));
+      said.on('end', () => { take(decoder.end()); if (rest) onLine(rest); done(said.statusCode ?? 0); });
+      said.on('aborted', () => (letGo ? done(said.statusCode ?? 0) : broke(new Error(`the stream was cut (${said.statusCode ?? 'no status'})`))));
+      said.on('error', broke);
+    });
+    call.on('error', broke);
+    const timer = setTimeout(() => { letGo = true; call.destroy(); }, Math.max(0, until - Date.now()));
+    call.once('close', () => clearTimeout(timer));
+    call.end(payload);
+  });
 }
 
 /* the CLI form (the phase-0 way: against a running host) */

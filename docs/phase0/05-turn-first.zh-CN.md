@@ -25,7 +25,7 @@
 [smoke] 05-turn.ndjson written
 [smoke] events: 336, done: true, built: true, render/look: true, error: none
 [smoke] exports: demo_cut.mp4
-[smoke] film look: exit 0 —  | Starting OpenFilm Studio… | Studio   http://127.0.0.1:57750/open?key=9d8c18e80b6adb40a3563d4d721d0e46b96a271766556988&to=%2Fprojects%2FGNXHBPRslyTx |   drawing 2 frames twice (0.5s–3s) and mixing the sound…
+[smoke] film look: exit 0 —  | Starting OpenFilm Studio… | Studio   http://127.0.0.1:57750/open?key=<hidden>&to=%2Fprojects%2FGNXHBPRslyTx |   drawing 2 frames twice (0.5s–3s) and mixing the sound…
 [smoke] SMOKE OK
 [start] 收尾：先关 Studio，再结束 Python 服务
 smoke-exit=0

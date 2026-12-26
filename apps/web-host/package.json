@@ -5,7 +5,8 @@
   "description": "OpenFilm's web host: it starts Studio (upstream as it is) and serves the page what the desktop main process did (docs/superpowers plans §3.1). lib/ holds the modules ported unchanged from the desktop, called by the plugins/web-host routes.",
   "scripts": {
     "proto": "node proto.mjs",
-    "start": "node start.mjs"
+    "start": "node start.mjs",
+    "test": "node --test lib/*.test.mjs"
   },
   "dependencies": {
     "diff": "9.0.0",

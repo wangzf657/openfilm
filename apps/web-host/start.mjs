@@ -4,9 +4,16 @@
  * service's whole process tree.
  *
  * Usage: `node start.mjs` (see `--help`). Environment: OPENFILM_STUDIO_PORT (4747), OPENFILM_AGENT_PORT
- * (8787), OPENFILM_NO_OPEN=1 (print the address, do not open a browser), OPENFILM_NODE22 (a Node 22 node.exe for the
- * re-exec when this file was started on another major). Secrets come from the repo root's `.env.local` (MODEL,
- * MODEL_BASE_URL, MODEL_KEY required; AGENT_TOKEN generated when absent).
+ * (8787), OPENFILM_NO_OPEN=1 (print the address, do not open a browser), OPENFILM_NODE22 (a Node 22 node.exe, or
+ * its folder, for the re-exec when this file was started on another major; else one under .dev/node22). Secrets come
+ * from the repo root's `.env.local` (MODEL, MODEL_BASE_URL, MODEL_KEY required; AGENT_TOKEN generated when absent).
+ *
+ * `--smoke` leaves nothing running. The openfilm command starts a Studio of its own in the background when it finds
+ * none (studio/client.mjs ensureStudio), outside this process's tree, and takes over run.json; so, under `--smoke`
+ * only, the Studio run.json names at the end — when it is not this one, and started since this process did — is
+ * asked to stop, and the smoke fails when a process that says openfilm and started since then is still running
+ * (lib/strays.mjs). A Studio there from before is never touched. A smoke opens no page, and the address it says
+ * carries no key: its output is read from a log.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -14,6 +21,7 @@ import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
+import { strays } from './lib/strays.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = dirname(dirname(HERE)); // apps/web-host → apps → the repo
@@ -23,15 +31,19 @@ const VENV_PY = join(AGENT_DIR, ...(process.platform === 'win32'
   ? ['.venv', 'Scripts', 'python.exe'] : ['.venv', 'bin', 'python']));
 const CLI_BIN = join(ROOT, 'apps', 'web-host', 'node_modules', '.bin'); // the openfilm command's shims (the sandbox's PATH)
 const PORT = { studio: Number(process.env.OPENFILM_STUDIO_PORT ?? 4747), agent: Number(process.env.OPENFILM_AGENT_PORT ?? 8787) };
+const SMOKE = process.argv.includes('--smoke');
+/** When this process began (ms): what the smoke may not leave running is what says openfilm and started since then */
+const BEGAN = performance.timeOrigin;
 
 const say = (text) => console.log(`[start] ${text}`);
 const die = (text) => { console.error(`[start] ${text}`); process.exit(1); };
 
 if (process.argv.includes('--help')) {
   console.log(`用法：node start.mjs [--smoke]
-  --smoke   起服务后跑一次“做一片”冒烟（bench/smoke-turn.mjs），结束收掉所有服务
+  --smoke   起服务后跑一次“做一片”冒烟（bench/smoke-turn.mjs），结束收掉所有服务；
+            冒烟自己起的另一个 Studio 会收掉，结束后还有本次起的进程在跑就判不过
   环境变量：OPENFILM_STUDIO_PORT（默认 4747）、OPENFILM_AGENT_PORT（默认 8787）、
-            OPENFILM_NO_OPEN=1（只打印地址不开浏览器）、OPENFILM_NODE22（指定 Node 22 的 node.exe）
+            OPENFILM_NO_OPEN=1（只打印地址不开浏览器）、OPENFILM_NODE22（Node 22 的 node.exe 或它所在的目录）
   密钥：仓库根 .env.local（MODEL、MODEL_BASE_URL、MODEL_KEY 必填，AGENT_TOKEN 缺了自动生成）`);
   process.exit(0);
 }
@@ -59,7 +71,7 @@ function loadEnvFile() {
 function reexecToNode22() {
   const major = Number(process.versions.node.split('.')[0]);
   if (major === 22) return;
-  const dirs = [process.env.OPENFILM_NODE22, join(ROOT, '.dev', 'node22'), 'D:\\workspace\\ai\\tools\\node22'].filter(Boolean);
+  const dirs = [process.env.OPENFILM_NODE22, join(ROOT, '.dev', 'node22')].filter(Boolean);
   const nodeExe = process.platform === 'win32' ? 'node.exe' : 'node';
   const found = dirs
     .flatMap((dir) => {
@@ -71,7 +83,7 @@ function reexecToNode22() {
         .filter((p) => existsSync(p));
     })
     .find(Boolean);
-  if (!found) die(`本命令要 Node 22 跑（现在是 ${process.versions.node}；Node 24 在 Windows 上 fs.watch 会崩）。装一个 Node 22，或设 OPENFILM_NODE22 指到它的 node.exe`);
+  if (!found) die(`本命令要 Node 22 跑（现在是 ${process.versions.node}；Node 24 在 Windows 上 fs.watch 会崩）。装一个 Node 22，把 OPENFILM_NODE22 指到它的 node.exe（或放它的目录），或者把它放到 .dev/node22 下`);
   say(`Node ${process.versions.node} → 用 ${found} 重起`);
   const again = spawnSync(found, [fileURLToPath(import.meta.url), ...process.argv.slice(2)], { stdio: 'inherit', env: { ...process.env, OPENFILM_NODE22_REEXEC: '1' } });
   process.exit(again.status ?? 1);
@@ -155,13 +167,60 @@ function killAgentTree() {
   else { try { process.kill(-agent.pid, 'SIGTERM'); } catch { agent.kill('SIGTERM'); } }
 }
 
+/** The status this process ends with: the smoke's verdict lowers it, and so does what the smoke left running. */
+let exitStatus = 0;
+
+/**
+ * `--smoke` only: the Studio run.json names, when it is not this one, was started by a command of the smoke (the
+ * openfilm command starts one in the background when it finds none: studio/client.mjs ensureStudio), and it took over
+ * run.json — which is why this process's own Studio, closed just before, left the file. Asked to stop the way that
+ * command asks an older one (client.mjs replace); its supervisor and plugin host go with it. One that was there
+ * before the smoke is left alone: only a process started since this one did (strays.mjs) is the smoke's to end.
+ */
+async function quitStrayStudio() {
+  /** @type {{ pid?: number, origin?: string, key?: string } | null} */
+  let run = null;
+  try { run = JSON.parse(readFileSync(runFile(), 'utf8')); } catch { return; /* names this one (removed with it), or nothing */ }
+  if (typeof run?.pid !== 'number' || typeof run.origin !== 'string' || run.pid === process.pid || run.origin === studio?.origin) return;
+  if (!(await strays({ since: BEGAN })).some((p) => p.pid === run.pid)) {
+    say(`run.json 指着另一个 Studio（pid ${run.pid}），它早于这次冒烟：不动它`);
+    return;
+  }
+  const up = () => fetch(`${run.origin}/api/health`, { signal: AbortSignal.timeout(500) }).then((r) => r.ok, () => false);
+  const said = await fetch(`${run.origin}/api/quit`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-key': String(run.key ?? '') }, body: '{}', signal: AbortSignal.timeout(3000),
+  }).then((r) => r.ok, () => false);
+  for (const end = Date.now() + 10_000; said && Date.now() < end && await up(); await new Promise((r) => setTimeout(r, 250))) { /* until it is gone */ }
+  say(said ? `冒烟里另起的 Studio（${run.origin}）已收掉` : `run.json 指着的 Studio（${run.origin}）没答应退出，看下面还在跑的进程`);
+}
+
+/**
+ * `--smoke` only: whether a process that says openfilm and started since this one is still running. Said when so —
+ * its start time and its entry file, never the rest of its command line — and the smoke fails on it.
+ * @returns {Promise<boolean>}
+ */
+async function reportStrays() {
+  /** @type {import('./lib/strays.mjs').Stray[]} */
+  let running;
+  try { running = await strays({ since: BEGAN, skip: [process.pid, process.ppid] }); }
+  catch (e) { say(`清点进程失败（${/** @type {Error} */ (e).message}）：没法确认冒烟没留进程，判不过`); return true; }
+  if (!running.length) return false;
+  say(`冒烟之后还有 ${running.length} 个进程在跑（这次冒烟判不过；用任务管理器结束它们）：`);
+  for (const p of running) say(`  pid ${p.pid}（父 ${p.ppid}）${new Date(p.started).toLocaleTimeString('zh-CN', { hour12: false })} ${p.name} ${p.entry || '（入口文件没认出来）'}`);
+  return true;
+}
+
 async function close() {
   if (closing) return;
   closing = true;
   say('收尾：先关 Studio，再结束 Python 服务');
   try { await studio?.close(); } catch { /* it was already gone */ }
   killAgentTree();
-  process.exit(0);
+  if (SMOKE) {
+    await quitStrayStudio();
+    if (await reportStrays()) exitStatus = 1;
+  }
+  process.exit(exitStatus);
 }
 
 /* ── main ─────────────────────────────────────────────────────────────────────── */
@@ -177,7 +236,7 @@ startAgentService();
 await waitAgentHealthy();
 say(`Python 服务就绪：${process.env.AGENT_URL}`);
 
-const { startStudio } = await import('openfilm/server');
+const { startStudio, runFile } = await import('openfilm/server');
 const { watchExportActivity } = await import('./lib/export-watch.mjs');
 studio = await startStudio({
   port: PORT.studio,
@@ -227,26 +286,27 @@ studio = await startStudio({
   }),
 });
 const address = `${studio.origin}/open?key=${studio.key}`;
-say(`打开：${address}`);
-if (process.env.OPENFILM_NO_OPEN !== '1') {
+/* a smoke's output is written to a log, and nobody is at a page: the key stays out of what it says, and no page is opened */
+const shown = SMOKE ? `${studio.origin}/open?key=<hidden>` : address;
+say(`打开：${shown}`);
+if (!SMOKE && process.env.OPENFILM_NO_OPEN !== '1') {
   const opener = process.platform === 'win32'
     ? spawn('cmd', ['/c', 'start', '', address], { stdio: 'ignore', windowsHide: true })
     : spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [address], { stdio: 'ignore' });
-  opener.once('error', () => say(`请手动打开 ${address}`));
+  opener.once('error', () => say(`请手动打开 ${shown}`));
 }
 for (const name of ['SIGINT', 'SIGTERM']) process.on(name, () => void close());
 process.on('uncaughtException', (e) => { console.error(e); void close(); });
 
 /* the smoke (A4): one command — start everything, make a film through the agent, collect */
-if (process.argv.includes('--smoke')) {
+if (SMOKE) {
   const { smoke } = await import('../../bench/smoke-turn.mjs');
   try {
     const said = await smoke({ address });
-    await close();
-    process.exit(said.ok ? 0 : 1);
+    exitStatus = said.ok ? 0 : 1;
   } catch (e) {
     console.error('[start] the smoke failed:', e?.message ?? e);
-    await close();
-    process.exit(1);
+    exitStatus = 1;
   }
+  await close(); // ends the process: with the verdict above, lowered further if it left something running
 }
