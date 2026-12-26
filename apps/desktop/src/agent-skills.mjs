@@ -96,9 +96,9 @@ async function skillFolders(dir, { except = [] } = {}) {
 }
 
 /**
- * OpenFilm's own skill for agents in a terminal (the repository's skills/openfilm: "run `npx openfilm`, read the
- * manual"), installed in an agent: in the app it is never wanted, as the app tells the agent the same, and its `npx`
- * would contradict it. Never shown, never let in.
+ * A skill that came from a terminal install of OpenFilm (it says to run `npx openfilm`), installed in an agent: in
+ * the app it is never wanted, as the app tells the agent the same, and its `npx` would contradict it. Never shown,
+ * never let in.
  */
 export const isOurs = (skill) => skill.name === 'openfilm' && /\bOpenFilm\b/.test(skill.description ?? '');
 /** the folder and each above it, to the root */

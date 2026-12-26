@@ -61,16 +61,18 @@ test('what the specification says a client must refuse is refused, saying why; t
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('a Claude Code or Codex plugin is read for what it gives any agent; a bare skill is no plugin', async () => {
+test('a manifest made for another agent is no plugin here (B5); a bare skill is no plugin', async () => {
   const claude = await folder({ '.claude-plugin/plugin.json': { name: 'helper', description: 'Helps', author: 'Someone' }, 'skills/help/SKILL.md': '---\nname: help\n---\n', '.mcp.json': { mcpServers: { docs: { type: 'http', url: 'https://mcp.example.com/mcp' } } } });
+  const codex = await folder({ '.codex-plugin/plugin.json': { name: 'codex-helper', description: 'Helps' } });
   const skill = await folder({ 'SKILL.md': '---\nname: lone\n---\n', 'openfilm.json': { title: { en: 'Lone' } } });
   try {
-    const { manifest } = readManifest(claude);
-    assert.deepEqual([manifest.name, manifest.from, manifest.author, manifest.skills, manifest.openfilm], ['helper', 'claude', { name: 'Someone' }, ['help'], {}]);
-    assert.deepEqual(readMcpServers(claude), { docs: { type: 'http', url: 'https://mcp.example.com/mcp' } });
+    assert.equal(readManifest(claude), null, 'a Claude Code folder is not read');
+    assert.equal(readManifest(codex), null, 'a Codex folder is not read');
+    assert.equal(isPluginFolder(claude), false);
+    assert.equal(isPluginFolder(codex), false);
     assert.equal(readManifest(skill), null);
     assert.equal(isPluginFolder(skill), false);
-  } finally { await rm(claude, { recursive: true, force: true }); await rm(skill, { recursive: true, force: true }); }
+  } finally { await rm(claude, { recursive: true, force: true }); await rm(codex, { recursive: true, force: true }); await rm(skill, { recursive: true, force: true }); }
 });
 
 test('MCP servers: Agent Plugins\' mcp.json first, its folder put in for ${PLUGIN_ROOT}; what is not one is left out', async () => {

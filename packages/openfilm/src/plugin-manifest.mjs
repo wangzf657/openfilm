@@ -7,9 +7,8 @@
  * fields a skill's openfilm.json has (openfilm.schema.json, the one standard: src/plugin-check.mjs). So an OpenFilm plugin is a valid Agent Plugin:
  * another agent that reads Agent Plugins takes its skills and MCP servers and leaves the rest.
  *
- * A plugin made for another agent is read too, for what it gives any agent (its skills and MCP servers): an Agent
- * Plugins one without OpenFilm's namespace, and a Claude Code (`.claude-plugin/plugin.json`) or Codex
- * (`.codex-plugin/plugin.json`) one, whose MCP servers are in `.mcp.json` (`type: "http"` for a remote one).
+ * A manifest made for another agent is not read (B5): the web edition installs no Claude Code or Codex, and their
+ * folders (`.claude-plugin/`, `.codex-plugin/`) are no plugin's here.
  *
  * Reads files only; checks what the specification says a client must (`$schema`, `name`), reports the rest and leaves it
  * out. Pure otherwise, so `node --test` runs it (plugin-manifest.test.mjs).
@@ -33,10 +32,11 @@ const TOP = new Set(['$schema', 'name', 'version', 'description', 'author', 'hom
  * @typedef {{
  *   name: string, version?: string, description?: string, author?: { name?: string, email?: string, url?: string },
  *   homepage?: string, repository?: string, license?: string, keywords?: string[],
- *   openfilm: Record<string, unknown>, skills: string[], from: 'agent-plugins' | 'claude' | 'codex',
+ *   openfilm: Record<string, unknown>, skills: string[], from: 'agent-plugins',
  * }} Manifest
  *   `openfilm`: its `extensions["dev.openfilm"]` (empty for one that has none); `skills`: the names of its skills, each a
- *   folder of `skills/` with a SKILL.md; `from`: which kind of manifest it was read from
+ *   folder of `skills/` with a SKILL.md; `from`: which kind of manifest it was read from (Agent Plugins' own, the only
+ *   kind since the web edition: a manifest made for another agent is not read, B5)
  * @typedef {{ type: 'http', url: string, headers?: Record<string, string> } | { type: 'stdio', command: string, args?: string[], env?: Record<string, string>, cwd?: string }} McpServer
  *   one of a plugin's MCP servers: a remote one (Streamable HTTP, at an https address) or a program to run
  */
@@ -57,34 +57,24 @@ export function skillsIn(folder) {
 
 /**
  * The manifest of the plugin in `folder`, and what was wrong with it (`problems`, each said in a line; a problem that
- * makes it no plugin leaves `manifest` null): its `plugin.json`, else a Claude Code or Codex plugin's. Null when the
- * folder has none of them.
+ * makes it no plugin leaves `manifest` null): its `plugin.json` (Agent Plugins'). A manifest made for another agent
+ * (`.claude-plugin/`, `.codex-plugin/`) is not read — the web edition installs no such agent, and their folders are
+ * no plugin's here. Null when the folder has none.
  * @param {string} folder @returns {{ manifest: Manifest | null, problems: string[] } | null}
  */
 export function readManifest(folder) {
   /** @type {string[]} */
   const problems = [];
   const own = join(folder, 'plugin.json');
-  const others = /** @type {const} */ ([['claude', join(folder, '.claude-plugin', 'plugin.json')], ['codex', join(folder, '.codex-plugin', 'plugin.json')]]);
-  /** @type {Manifest['from']} */
-  let from = 'agent-plugins';
-  let raw;
-  if (existsSync(own)) {
-    raw = readJson(own);
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { manifest: null, problems: ['plugin.json is not a JSON object'] };
-    if (raw.$schema !== PLUGIN_SCHEMA) return { manifest: null, problems: [`plugin.json's $schema is not ${PLUGIN_SCHEMA}`] };
-    for (const key of Object.keys(raw)) if (!TOP.has(key)) problems.push(`plugin.json has a field Agent Plugins does not: ${key} (left out)`);
-  } else {
-    const found = others.find(([, file]) => existsSync(file));
-    if (!found) return null;
-    from = found[0];
-    raw = readJson(found[1]);
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { manifest: null, problems: [`${found[1].slice(folder.length + 1)} is not a JSON object`] };
-  }
+  if (!existsSync(own)) return null;
+  const raw = readJson(own);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { manifest: null, problems: ['plugin.json is not a JSON object'] };
+  if (raw.$schema !== PLUGIN_SCHEMA) return { manifest: null, problems: [`plugin.json's $schema is not ${PLUGIN_SCHEMA}`] };
+  for (const key of Object.keys(raw)) if (!TOP.has(key)) problems.push(`plugin.json has a field Agent Plugins does not: ${key} (left out)`);
   const name = typeof raw.name === 'string' ? raw.name : '';
   if (!name || !PLUGIN_NAME.test(name)) return { manifest: null, problems: [...problems, `its name is not one a plugin may have (lowercase letters and digits, words joined by single hyphens, at most 64): ${JSON.stringify(raw.name ?? null)}`] };
   /** @type {Manifest} */
-  const manifest = { name, openfilm: {}, skills: skillsIn(folder), from };
+  const manifest = { name, openfilm: {}, skills: skillsIn(folder), from: 'agent-plugins' };
   for (const key of /** @type {const} */ (['version', 'description', 'homepage', 'repository', 'license'])) {
     const value = text(raw[key]);
     if (value) manifest[key] = value;
@@ -92,11 +82,9 @@ export function readManifest(folder) {
   if (raw.author && typeof raw.author === 'object' && !Array.isArray(raw.author)) {
     const author = Object.fromEntries(['name', 'email', 'url'].flatMap((k) => { const v = text(raw.author[k], 300); return v ? [[k, v]] : []; }));
     if (Object.keys(author).length) manifest.author = author;
-  } else if (from !== 'agent-plugins' && text(raw.author, 300)) manifest.author = { name: /** @type {string} */ (text(raw.author, 300)) };
+  }
   if (Array.isArray(raw.keywords)) manifest.keywords = raw.keywords.filter((/** @type {unknown} */ k) => typeof k === 'string' && k.trim()).map((/** @type {string} */ k) => k.trim().slice(0, 60)).slice(0, 20);
-  /* a Claude Code plugin's own: what it asks the person for (src/user-config.mjs), read as ours */
-  if (from === 'claude' && raw.userConfig && typeof raw.userConfig === 'object' && !Array.isArray(raw.userConfig)) manifest.openfilm = { userConfig: raw.userConfig };
-  if (from === 'agent-plugins' && raw.extensions !== undefined) {
+  if (raw.extensions !== undefined) {
     if (!raw.extensions || typeof raw.extensions !== 'object' || Array.isArray(raw.extensions)) problems.push('plugin.json\'s extensions is not an object (left out)');
     else {
       const ours = raw.extensions[EXTENSION];
@@ -147,5 +135,4 @@ export function readMcpServers(folder, { data = join(folder, '.data'), here = fa
 }
 
 /** Whether `folder` is a plugin's (it has a manifest), not a bare skill's. @param {string} folder */
-export const isPluginFolder = (folder) => ['plugin.json', join('.claude-plugin', 'plugin.json'), join('.codex-plugin', 'plugin.json')]
-  .some((file) => { try { return statSync(join(folder, file)).isFile(); } catch { return false; } });
+export const isPluginFolder = (folder) => { try { return statSync(join(folder, 'plugin.json')).isFile(); } catch { return false; } };

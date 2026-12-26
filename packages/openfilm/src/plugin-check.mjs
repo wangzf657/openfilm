@@ -104,7 +104,7 @@ export function checkPlugin(folder, { openfilm = OPENFILM, here = false } = {}) 
     const { manifest } = read;
     out.warnings.push(...read.problems.map((p) => `${p}`));
     if (manifest.version !== undefined && !isVersion(manifest.version)) out.warnings.push(`version: ${JSON.stringify(manifest.version)} is no version (1.2.3), and is left out`);
-    checkPart(manifest.from === 'agent-plugins' ? manifest.openfilm : undefined, 'extensions["dev.openfilm"]', openfilm, out);
+    checkPart(manifest.openfilm, 'extensions["dev.openfilm"]', openfilm, out);
     /* an agent learns what a plugin does from its skill, never from tools (src/actions.mjs: its actions are commands) */
     const actions = /** @type {any} */ (manifest.openfilm)?.actions;
     if (actions && typeof actions === 'object' && Object.keys(actions).length && !manifest.skills.length) {

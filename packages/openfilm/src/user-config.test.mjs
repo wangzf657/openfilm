@@ -63,11 +63,11 @@ test('the headers sent: the values put in, a header whose value was not given le
   assert.deepEqual(headersWith({ A: '${user_config.token}' }, { token: '${user_config.other}' }), { A: '${user_config.other}' });
 });
 
-test('a Claude Code plugin\'s own userConfig is read as ours', (t) => {
+test('a plugin\'s userConfig is read from its own namespace (B5: no other agent\'s manifest is read)', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'user-config-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, '.claude-plugin'));
-  writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify({ name: 'tracker', userConfig: { api_token: { description: 'Your API token', sensitive: true } } }));
+  const PLUGIN_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json';
+  writeFileSync(join(dir, 'plugin.json'), JSON.stringify({ $schema: PLUGIN_SCHEMA, name: 'tracker', extensions: { 'dev.openfilm': { userConfig: { api_token: { description: 'Your API token', sensitive: true } } } } }));
   const read = readManifest(dir);
   assert.deepEqual(userConfigOf(read?.manifest?.openfilm.userConfig), { api_token: { title: { en: 'api_token' }, description: { en: 'Your API token' }, sensitive: true, required: true } });
 });

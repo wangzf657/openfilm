@@ -540,7 +540,7 @@ export function readSkill(folder, source) {
 function readPluginFolder(folder, source, manifest) {
   const name = manifest.name;
   const main = manifest.skills.includes(name) ? name : manifest.skills[0];
-  const file = main ? join(folder, 'skills', main, SKILL_FILE) : join(folder, manifest.from === 'agent-plugins' ? 'plugin.json' : `.${manifest.from}-plugin/plugin.json`);
+  const file = main ? join(folder, 'skills', main, SKILL_FILE) : join(folder, 'plugin.json');
   let fields = /** @type {Record<string, string>} */ ({});
   if (main) { try { fields = parseSkillFile(readFileSync(file, 'utf8')).fields; } catch { /* its description is the manifest's */ } }
   const extra = lookOf(folder, manifest.openfilm);

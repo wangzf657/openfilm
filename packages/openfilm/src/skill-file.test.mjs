@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { DESCRIPTION_MAX, parseSkillFile, skillFileProblems } from './skill-file.mjs';
 import { coreSkills } from './skills.mjs';
 
@@ -41,7 +40,7 @@ test('advice: a long description, words in another script, each with its line', 
 });
 
 test('OpenFilm\'s own skills are written as the rules say: English, nothing to put right', () => {
-  const files = [...coreSkills().map((s) => s.file), fileURLToPath(new URL('../../../skills/openfilm/SKILL.md', import.meta.url))];
+  const files = coreSkills().map((s) => s.file);
   assert.ok(files.length >= 6, files.join('\n'));
   for (const file of files) assert.deepEqual(skillFileProblems(readFileSync(file, 'utf8')), { warnings: [], advice: [] }, file);
 });

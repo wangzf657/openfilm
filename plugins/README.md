@@ -78,9 +78,8 @@ my-plugin/
 A folder with only a SKILL.md at its top is a skill, not a plugin (Agent Skills); it says how people see it in an
 `openfilm.json` beside it, with the same fields of how it is listed (`title`, `summary`, `icon`, `requires`, its category
 and profile). A skill only teaches: it has no actions, workbench, tab or blocks; what does something outside the
-conversation is a plugin. A plugin made for another agent is read too, for what it gives any agent: an Agent Plugin
-without OpenFilm's namespace, or a Claude Code (`.claude-plugin/plugin.json`) or Codex (`.codex-plugin/plugin.json`)
-one, its skills offered to OpenFilm's agents as theirs and its remote MCP servers as connectors (below).
+conversation is a plugin. A manifest made for another agent (`.claude-plugin/`, `.codex-plugin/`) is not read — the
+web edition installs no such agent (B5).
 
 What makes a folder a project is the plugins' to say too. A folder Studio gave an id is one; so is a folder that holds a
 file an installed plugin `opens`, named as a plain path (the edit opens `film.html`, so a film cloned from anywhere is
