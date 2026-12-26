@@ -1,13 +1,12 @@
-"""Which commands a turn may run at once, and which stop to ask the person first (phase-1 plan C7).
+"""Which commands a turn may run at once, and which stop to ask the person first.
 
-The plan's source for the rules, `apps/desktop/src/batch-confirm.mjs`, turned out to hold the social
-upload's confirmation dialog, no command rules — the desktop's own agents set their permission asks
-in each CLI (ACP `session/request_permission`), so there was no table to copy. The rules here are
-this project's own, decided and recorded in docs/phase1/c7-rules.zh-CN.md: the sandbox already
-keeps every command inside the project folder with a whitelisted environment, so the table only
-holds what leaves that boundary — the
-network, package installs, and changes to the machine outside the project. Everything the film
-needs (ffmpeg, the openfilm commands, project scripts) runs free, as the desktop's agents do.
+The desktop has no table to copy: `apps/desktop/src/batch-confirm.mjs` turned out to hold the social
+upload's confirmation dialog, and the desktop's own agents set their permission asks in each CLI (ACP
+`session/request_permission`). The rules here are this project's own, decided and recorded in
+docs/phase1/c7-rules.zh-CN.md: the sandbox already keeps every command inside the project folder with a
+whitelisted environment, so the table only holds what leaves that boundary — the network, package
+installs, and changes to the machine outside the project. Everything the film needs (ffmpeg, the
+openfilm commands, project scripts) runs free, as the desktop's agents do.
 """
 from __future__ import annotations
 
