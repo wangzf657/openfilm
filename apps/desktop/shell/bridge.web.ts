@@ -167,13 +167,14 @@ async function pump(key: string, res: Response, turnId: string | null): Promise<
   return { ok: true, stopReason: 'end_turn' };
 }
 
-/** One turn to the agent, through the host. `text` may be '' when an answer resumes a question. */
-async function turn(key: string, text: string, images?: Array<{ data: string; mimeType: string }> | undefined, resume?: Record<string, unknown>) {
+/** One turn to the agent, through the host. `text` may be '' when an answer resumes a question.
+    `turnId`: the chat's turn — the model-call log lands beside that turn's journal (W3-8). */
+async function turn(key: string, text: string, images?: Array<{ data: string; mimeType: string }> | undefined, resume?: Record<string, unknown>, turnId?: string) {
   const session = sessions.get(key);
   if (!session) return { ok: false as const, error: 'no session' };
   const said = await fetch(`${API}/turns`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ project: session.cwd, thread: session.thread, text, ...(images?.length ? { images } : {}), ...(resume ?? {}) }),
+    body: JSON.stringify({ project: session.cwd, thread: session.thread, text, ...(images?.length ? { images } : {}), ...(resume ?? {}), ...(turnId ? { turn: turnId } : {}) }),
   });
   if (!said.ok) {
     const said2 = await said.json().catch(() => ({})) as { error?: string };
@@ -318,7 +319,7 @@ const native = {
     prompt: async (key: string, text: string, meta?: { turnId?: string }, images?: Array<{ data: string; mimeType: string }>) => {
       const session = sessions.get(key);
       if (session && meta?.turnId) session.turn = meta.turnId;
-      return turn(key, text, images);
+      return turn(key, text, images, undefined, meta?.turnId);
     },
     running: async () => [],
     ack: async () => ({ ok: true }),

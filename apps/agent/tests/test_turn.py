@@ -31,3 +31,33 @@ def test_a_wrong_token_is_refused(tmp_path, monkeypatch):
         refused = client.post("/turns", json={"project": str(tmp_path), "thread": "t", "text": "hi"})
         assert refused.status_code == 401
         assert client.get("/healthz").status_code == 200
+
+
+def test_a_thread_survives_a_restart(tmp_path, monkeypatch):
+    # W3-6: the conversation lives past a restart of this service — the registry (thread → project,
+    # turn session) comes off the disk, the messages off the SQLite checkpoint.
+    import json
+    import app.main as main
+    monkeypatch.setattr(main, "TOKEN", None)
+    monkeypatch.setenv("OPENFILM_AGENT_HOME", str(tmp_path))
+    (tmp_path / "note.txt").write_text("hello", encoding="utf-8")
+    with TestClient(app) as client:
+        said = client.post("/turns", json={"project": str(tmp_path), "thread": "rs1", "text": "Run `cat note.txt` and tell me what it says."})
+        assert said.status_code == 200
+        kept = json.loads((tmp_path / "threads.json").read_text(encoding="utf-8"))
+        assert kept["rs1"]["project"] == str(tmp_path)
+        assert kept["rs1"]["session"]
+    main.THREADS.clear()  # the process "restarted"
+    with TestClient(app) as client:
+        # the thread is known again (its project and session from the disk), so an answer resumes it
+        known = main._known("rs1")
+        assert known and known["project"] == str(tmp_path) and known["session"]
+        client.post("/cancel", json={"thread": "rs1"})
+
+
+def test_the_model_log_lands_beside_the_turns_journal(tmp_path, monkeypatch):
+    import app.main as main
+    good = main._model_log(str(tmp_path), "t-1")
+    assert good is not None and good.name == "t-1.model.jsonl" and good.parent == tmp_path / ".openfilm" / "logs"
+    assert main._model_log(str(tmp_path), "../escape") is None
+    assert main._model_log(str(tmp_path), None) is None

@@ -8,26 +8,76 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
+import time
 import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage, ToolMessage
-from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.types import Command
 from pydantic import BaseModel
 
 from .agent import build
 from .sandbox import WorkspaceSandbox
 
-app = FastAPI()
-checkpointer = InMemorySaver()
 TOKEN = os.environ.get("AGENT_TOKEN")
 
-# Phase 0 keeps the registry (thread → project and cancel flag) in memory; W3-6 moves it to the
-# SQLite checkpoint.
+# The conversation lives past a restart (W3-6): the messages in a SQLite checkpoint beside the
+# service's data, the thread → (project, turn session) registry in a small JSON next to it.
+def _home() -> Path:
+    return Path(os.environ.get("OPENFILM_AGENT_HOME") or (Path.home() / ".openfilm" / "agent"))
+
+
+def _threads_file() -> Path:
+    return _home() / "threads.json"
+
 THREADS: dict[str, dict[str, Any]] = {}
+checkpointer: AsyncSqliteSaver | None = None
+
+
+def _remember(thread: str, project: str, session: str) -> None:
+    THREADS[thread] = {"project": project, "session": session, "cancel": asyncio.Event()}
+    try:
+        file = _threads_file()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        known = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+        known[thread] = {"project": project, "session": session}
+        file.write_text(json.dumps(known), encoding="utf-8")
+    except OSError:
+        pass  # the conversation still works; it is the restart that loses the registry
+
+
+def _known(thread: str) -> dict | None:
+    """A thread from before this process: its project and turn session come off the disk."""
+    if thread in THREADS:
+        return THREADS[thread]
+    try:
+        said = json.loads(_threads_file().read_text(encoding="utf-8")).get(thread)
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not said:
+        return None
+    _remember(thread, said["project"], said.get("session", ""))
+    return THREADS[thread]
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    global checkpointer
+    home = _home()
+    home.mkdir(parents=True, exist_ok=True)
+    checkpointer = AsyncSqliteSaver.from_conn_string(str(home / "checkpoints.sqlite3"))
+    await checkpointer.__aenter__()
+    yield
+    await checkpointer.__aexit__(None, None, None)
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 class Turn(BaseModel):
@@ -36,6 +86,8 @@ class Turn(BaseModel):
     text: str
     images: list[dict[str, str]] | None = None
     context: str | None = None  # the host's <openfilm_context>: into a thread's first message only
+    turn: str | None = None  # the chat's turn id: the model-call log goes beside that turn's journal
+    effort: str | None = None  # effort-levels.mjs's words; the default is MODEL_EFFORT, else off
 
 
 class Answer(BaseModel):
@@ -86,25 +138,28 @@ async def turns(body: Turn, request: Request) -> StreamingResponse:
     session = uuid.uuid4().hex[:12]
     cancel = asyncio.Event()
     sandbox = WorkspaceSandbox(body.project, extra_env={"OPENFILM_SESSION": session} if session else None)
-    THREADS[body.thread] = {"project": body.project, "cancel": cancel, "sandbox": sandbox}
-    agent = build(body.project, session=session, checkpointer=checkpointer, backend=sandbox)
+    _remember(body.thread, body.project, session)
+    THREADS[body.thread]["cancel"] = cancel
+    THREADS[body.thread]["sandbox"] = sandbox
+    agent = build(body.project, session=session, checkpointer=checkpointer, backend=sandbox, effort=body.effort)
     config = {"configurable": {"thread_id": body.thread}}
     # the context goes with a thread's first message only (the checkpoint tells; after a compaction
     # would be again, but nothing compacts yet — a known difference, phase-1 plan A3)
     known = await checkpointer.aget_tuple(config)
     first = not (known and known.channel_values.get("messages"))
     return StreamingResponse(events(agent, config, _user_message(body.text, body.images, body.context if first else None),
-                                    cancel, body.thread),
+                                    cancel, body.thread, model_log=_model_log(body.project, body.turn)),
                              media_type="application/x-ndjson")
 
 
 @app.post("/answer")
 async def answer(body: Answer, request: Request) -> StreamingResponse:
     _check(request)
-    known = THREADS.get(body.thread)
+    known = _known(body.thread)
     if not known:
         raise HTTPException(404, "no such thread")
-    agent = build(known["project"], checkpointer=checkpointer)
+    # the resumed turn writes the same turn journal (C8): the session the first turn had
+    agent = build(known["project"], session=known.get("session") or None, checkpointer=checkpointer)
     config = {"configurable": {"thread_id": body.thread}}
     return StreamingResponse(events(agent, config, Command(resume=_resume_value(body)), known["cancel"], body.thread),
                              media_type="application/x-ndjson")
@@ -132,7 +187,7 @@ def _line(event: dict) -> str:
     return json.dumps(event, ensure_ascii=False) + "\n"
 
 
-async def events(agent, config, payload, cancel: asyncio.Event, thread: str = "") -> AsyncIterator[str]:
+async def events(agent, config, payload, cancel: asyncio.Event, thread: str = "", model_log=None) -> AsyncIterator[str]:
     """LangGraph's stream translated into events: text/thinking/tool_call/tool_result/question, done last."""
     interrupted = False
     try:
@@ -145,6 +200,11 @@ async def events(agent, config, payload, cancel: asyncio.Event, thread: str = ""
                 return
             if mode == "messages":
                 message = chunk[0] if isinstance(chunk, tuple) else chunk
+                if model_log is not None:
+                    said = _usage_line(message)
+                    if said:
+                        with open(model_log, "a", encoding="utf-8") as handle:
+                            handle.write(said + "\n")
                 for line in _from_message(message):
                     yield line
             elif isinstance(chunk, dict):
@@ -166,6 +226,19 @@ async def events(agent, config, payload, cancel: asyncio.Event, thread: str = ""
     except Exception as error:  # a turn's failure is one error event, not a dropped connection
         yield _line({"kind": "error", "error": f"{type(error).__name__}: {error}"})
         THREADS.pop(thread, None)
+
+
+def _usage_line(message) -> str | None:
+    """One model response's tokens, as the turn panel reads them (a `call` line; usage_metadata comes
+    on the response's last chunk)."""
+    usage = getattr(message, "usage_metadata", None)
+    if not isinstance(usage, dict):
+        return None
+    model = (getattr(message, "response_metadata", None) or {}).get("model_name") or os.environ.get("MODEL", "")
+    return json.dumps({
+        "kind": "call", "t": int(time.time() * 1000), "model": model,
+        "in": int(usage.get("input_tokens") or 0), "out": int(usage.get("output_tokens") or 0),
+    }, ensure_ascii=False)
 
 
 def _from_message(message) -> list[str]:
@@ -221,6 +294,19 @@ def _question_event(asked) -> dict:
         "message": text, "toolCallId": None,
         "questions": [{"id": "q1", "question": text, "header": None, "options": [], "customId": "q1", "multi": False}],
     }
+
+
+def _model_log(project: str, turn: str | None):
+    """The turn's model-call record, beside its journal (chat-store readLog reads `<turn>.model.jsonl`
+    for the turn panel). None when the page gave no turn id (the eval does not)."""
+    if not turn or not re.fullmatch(r"[\w:-]{1,120}", turn):
+        return None
+    folder = Path(project) / ".openfilm" / "logs"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / f"{turn.replace(':', '-')}.model.jsonl"
+    except OSError:
+        return None
 
 
 def _text_of(content) -> str:

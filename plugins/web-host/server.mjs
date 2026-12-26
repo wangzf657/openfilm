@@ -262,6 +262,9 @@ export default (studio) => {
         project, thread: String(asked.thread ?? ''), text: String(asked.text ?? ''),
         ...(Array.isArray(asked.images) && asked.images.length ? { images: asked.images } : {}),
         ...(context ? { context } : {}),
+        /* the chat's turn id (the model-call log lands beside that turn's journal) and its effort */
+        ...(asked.turn ? { turn: String(asked.turn) } : {}),
+        ...(asked.effort ? { effort: String(asked.effort) } : {}),
       }, res);
     },
     /* a question's answer and a command's confirmation (the service resumes the interrupted turn) */

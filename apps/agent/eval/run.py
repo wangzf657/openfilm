@@ -1,0 +1,164 @@
+"""The 20-prompt evaluation (docs/superpowers phase-0 task 6, gate G2). Each prompt gets a clean
+copy of the demo project; the turn goes to the Python agent over the plugin route; the harness
+answers ask_person like the person would (continue). Success: the stream ends in done, the prompt's
+expected file is in the project, `openfilm film look` is green on it, and an openfilm command went
+through the tool calls. Results: docs/phase0/06-eval.csv, events per prompt under .dev/eval/.
+
+Usage: have the web host running (its address with key on the command line), then
+    python eval/run.py "http://127.0.0.1:4848/open?key=…" [--only 1,2,3]
+"""
+from __future__ import annotations
+
+import csv
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+CLI = REPO / "apps" / "web-host" / "node_modules" / "openfilm" / "bin" / "openfilm.mjs"
+WAIT_S = 12 * 60
+
+
+def log(*said: object) -> None:
+    print(f"[eval] {said[0] if len(said) == 1 else ' '.join(str(s) for s in said)}", flush=True)
+
+
+def footages() -> dict[str, Path]:
+    """The demo clips, made once under .dev/eval (20 s and 10 s of 1080p)."""
+    out = Path(REPO, ".dev", "eval")
+    out.mkdir(parents=True, exist_ok=True)
+    made = {}
+    for name, seconds in (("demo.mp4", 20), ("demo2.mp4", 10)):
+        file = out / name
+        if not file.exists():
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                            "-i", "testsrc2=size=1920x1080:rate=30", "-t", str(seconds),
+                            "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20", "-y", str(file)],
+                           check=True)
+        made[name] = file
+    return made
+
+
+def main() -> int:
+    import urllib.request
+
+    address = sys.argv[1] if len(sys.argv) > 1 else ""
+    only = {int(x) for x in sys.argv[sys.argv.index("--only") + 1].split(",")} if "--only" in sys.argv else None
+    if not address:
+        log("usage: python eval/run.py <address-with-key> [--only 1,2]")
+        return 2
+    origin = address.split("/open")[0]
+    key = address.split("key=")[1]
+    out_dir = Path(REPO, ".dev", "eval")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    def call(path: str, body: dict | None = None, method: str = "GET", stream: bool = False):
+        req = urllib.request.Request(f"{origin}{path}", method=method,
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"x-studio-key": key, "content-type": "application/json"})
+        return urllib.request.urlopen(req, timeout=30)
+
+    node = shutil.which("node") or str(Path(os.environ.get("OPENFILM_NODE22", "")) or "node")
+
+    def film_look(project_path: str) -> int:
+        done = subprocess.run([node, str(CLI), "film", "look", "1", "3"],
+                              cwd=project_path, capture_output=True, text=True, timeout=5 * 60)
+        return done.returncode or 0
+
+    def expect_file(project_path: str, pattern: str) -> str | None:
+        base = Path(project_path)
+        if pattern.endswith("/*.mp4") or "/" not in pattern.replace("\\", "/"):
+            hits = sorted(base.glob(pattern))
+            return str(hits[-1]) if hits else None
+        hit = base / pattern
+        return str(hit) if hit.exists() else None
+
+    clips = footages()
+    prompts = [json.loads(line) for line in (HERE / "prompts.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = []
+    for item in prompts:
+        if only and item["id"] not in only:
+            continue
+        made = call("/api/projects", {"name": f"eval-{item['id']}"}, "POST").read()
+        project = json.loads(made)["project"]
+        Path(project["path"], "assets").mkdir(parents=True, exist_ok=True)
+        shutil.copy(clips["demo.mp4"], Path(project["path"], "assets", "demo.mp4"))
+        if "demo2.mp4" in item["prompt"]:
+            shutil.copy(clips["demo2.mp4"], Path(project["path"], "assets", "demo2.mp4"))
+        log(f"#{item['id']} ({item['kind']}) → {project['path']}")
+
+        started = time.time()
+        tokens_in = tokens_out = 0
+        tool_blob = []
+        done_seen = False
+        error = None
+        route, payload = "/turns", {"project": project["path"], "thread": f"eval-{uuid.uuid4().hex[:8]}", "text": item["prompt"]}
+        deadline = started + WAIT_S
+        try:
+            while time.time() < deadline:
+                req = urllib.request.Request(f"{origin}/api/plugins/web-host{route}", method="POST",
+                                             data=json.dumps(payload).encode(),
+                                             headers={"x-studio-key": key, "content-type": "application/json"})
+                with urllib.request.urlopen(req, timeout=WAIT_S) as res:
+                    asked = None
+                    for raw in res:
+                        for line in raw.decode("utf-8", "replace").splitlines():
+                            line = line.strip()
+                            if not line:
+                                continue
+                            try:
+                                event = json.loads(line)
+                            except json.JSONDecodeError:
+                                continue
+                            if event.get("kind") == "done":
+                                done_seen = True
+                            elif event.get("kind") == "error":
+                                error = str(event.get("error"))[:200]
+                            elif event.get("kind") == "tool_call":
+                                tool_blob.append(json.dumps(event.get("input") or {}, ensure_ascii=False))
+                                title = str(event.get("title") or "")
+                                if title == "ask_person":
+                                    asked = event
+                            usage = event.get("usage")
+                            if isinstance(usage, dict):
+                                tokens_in += int(usage.get("input", 0) or 0)
+                                tokens_out += int(usage.get("output", 0) or 0)
+                if asked is not None:
+                    log(f"  #{item['id']}: the agent asked — answering and reading on")
+                    route, payload = "/answer", {"thread": payload["thread"], "requestId": asked.get("requestId"),
+                                                 "answers": {"q1": {"text": "好，继续吧。"}}}
+                    continue
+                break
+        except Exception as failure:  # a dropped stream is a failed run, not a crash of the batch
+            error = f"{type(failure).__name__}: {failure}"
+
+        seconds = round(time.time() - started)
+        file_at = expect_file(project["path"], item["expect"])
+        through_openfilm = bool(re.search(r"openfilm|film\.html", " ".join(tool_blob)))
+        look = film_look(project["path"]) if file_at else 1
+        ok = done_seen and not error and bool(file_at) and look == 0 and through_openfilm
+        rows.append({"id": item["id"], "kind": item["kind"], "ok": int(ok), "seconds": seconds,
+                     "tokens_in": tokens_in, "tokens_out": tokens_out, "file": file_at or "",
+                     "look": look, "error": error or ""})
+        log(f"#{item['id']}: {'OK' if ok else 'FAIL'} in {seconds}s (file {bool(file_at)}, look {look}, done {done_seen}, error {error or 'none'})")
+
+    out = Path(REPO, "docs", "phase0", "06-eval.csv")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with out.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["id", "kind", "ok", "seconds", "tokens_in", "tokens_out", "file", "look", "error"])
+        writer.writeheader()
+        writer.writerows(rows)
+    passed = sum(r["ok"] for r in rows)
+    log(f"{passed}/{len(rows)} passed → {out}")
+    return 0 if passed >= max(16, int(0.9 * len(rows))) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

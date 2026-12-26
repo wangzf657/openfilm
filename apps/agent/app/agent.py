@@ -14,12 +14,24 @@ from langchain_openai import ChatOpenAI
 from .prompt import system_prompt
 from .sandbox import WorkspaceSandbox
 
+# The thinking effort, the one place it is decided (W3-7): the levels are effort-levels.mjs's, and
+# an endpoint's switch maps onto them here, so another endpoint is .env.local's three values, no code.
+EFFORT_OFF = ("off", "none", "disabled")
+EFFORT_ON = ("minimal", "low", "medium", "on", "high", "xhigh", "max")
 # The GLM coding endpoint turns thinking on by default, which ate the output budget and left the
-# reply empty (2026-12-25, phase 0 task 4): the request carries {"thinking": {"type": "disabled"}}.
-THINKING_OFF_ENDPOINTS = ("open.bigmodel.cn",)
+# reply empty (2026-12-25, phase 0 task 4).
+THINKING_BODY_ENDPOINTS = ("open.bigmodel.cn",)
 
 
-def build(project: str, *, session: str | None = None, checkpointer=None, backend=None):
+def thinking_of(effort: str | None, base_url: str) -> dict:
+    """The request-body switch for an endpoint whose thinking goes in `extra_body` (never
+    model_kwargs: that turns into create() keyword arguments, which the OpenAI SDK refuses)."""
+    level = (effort or os.environ.get("MODEL_EFFORT") or "off").lower()
+    on = level in EFFORT_ON or (level not in EFFORT_OFF and level not in EFFORT_ON)
+    return {"extra_body": {"thinking": {"type": "enabled" if on else "disabled"}}} if any(h in base_url for h in THINKING_BODY_ENDPOINTS) else {}
+
+
+def build(project: str, *, session: str | None = None, checkpointer=None, backend=None, effort: str | None = None):
     """project: the project folder's absolute path. session: the turn's OPENFILM_SESSION (what the
     command line writes its turn journal with). backend: an existing WorkspaceSandbox, when the
     caller made one (the turn service keeps it to stop a cancelled turn's commands)."""
@@ -30,15 +42,11 @@ def build(project: str, *, session: str | None = None, checkpointer=None, backen
         raise AssertionError("ask_person is interrupted before it runs")  # interrupt_on stops it before it runs
 
     base_url = os.environ.get("MODEL_BASE_URL", "")
-    kwargs: dict = {}
-    if any(host in base_url for host in THINKING_OFF_ENDPOINTS):
-        # The thinking switch goes in the request body: extra_body (not model_kwargs — that turns
-        # into create() keyword arguments, which the OpenAI SDK refuses). And never model.bind():
-        # that gives a RunnableBinding, not a BaseChatModel, and deepagents would parse it again as
-        # a model string.
-        kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
+    # And never model.bind(): that gives a RunnableBinding, not a BaseChatModel, and deepagents
+    # would parse it again as a model string.
     model = ChatOpenAI(
-        model=_required("MODEL"), base_url=_required("MODEL_BASE_URL"), api_key=_required("MODEL_KEY"), **kwargs,
+        model=_required("MODEL"), base_url=_required("MODEL_BASE_URL"), api_key=_required("MODEL_KEY"),
+        **thinking_of(effort, base_url),
     )
     extra = {"OPENFILM_SESSION": session} if session else None
     return create_deep_agent(
