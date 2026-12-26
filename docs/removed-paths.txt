@@ -1,10 +1,11 @@
 # Removed paths (this branch's registry)
-
-The `web` branch removed no upstream code in phase 0 (the phase's own constraint). From phase 1's W0 trim on, each
-deletion registers its pattern here, to check against on every upstream merge.
-
-Format: one path per line (relative to the repo root, globs allowed), a space, and the class in the architecture
-notes' §3.1 table.
+#
+# The `web` branch removed no upstream code in phase 0 (the phase's own constraint). From phase 1's W0 trim on, each
+# deletion registers its pattern here, to check against on every upstream merge (scripts/removed-check.mjs: a file
+# deleted since upstream's base that is under no line here fails the check).
+#
+# Format: one path per line (relative to the repo root, globs allowed), a space, and the class in the architecture
+# notes' §3.1 table. A line starting with `#` is none.
 
 .claude-plugin/ 3.4
 .codex-plugin/ 3.4
@@ -20,3 +21,10 @@ packages/openfilm/src/connector-cli.mjs 3.4
 packages/openfilm/src/connector-cli.test.mjs 3.4
 apps/desktop/src/local-connectors.test.mjs 3.4
 e2e/src/actions.test.mjs 3.4
+README.*.md 3.2
+apps/desktop/chat/src/i18n/locales/es.ts 3.2
+apps/desktop/chat/src/i18n/locales/ja.ts 3.2
+apps/desktop/chat/src/i18n/locales/ko.ts 3.2
+packages/openfilm/studio/ui/src/i18n/es.ts 3.2
+packages/openfilm/studio/ui/src/i18n/ja.ts 3.2
+packages/openfilm/studio/ui/src/i18n/ko.ts 3.2
