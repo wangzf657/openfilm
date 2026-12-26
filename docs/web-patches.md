@@ -25,4 +25,6 @@ Checked against on every upstream merge (the master plan's constraint 2, D11). P
 
 | W16 | `bin/openfilm.mjs`（`mcp` 子命令与会话连接器命令线）、`src/plugin-check.mjs:22`（`packageOf` 的出处）、`src/package-of.mjs`（新，自 local-connector 抽出） | `openfilm mcp`（给其他智能体的 stdio 服务）与 `openfilm <connector> <tool>`（会话连接器命令）删除，`OWN` 列表去 `mcp`；plugin-check 改从 `package-of.mjs` 读 `packageOf` | W0-5（B6）。connector-list/local-connector **保留**（内核 server.mjs 读 connectorId、plugins/skills 读 localOf——核心清单读取路径，X16）；desktop 的 local-connectors 测试（依赖 connector-cli）随之删除；连接器设置入口照 C1 只藏不删 |
 
+| W17 | `plugins/web-host/server.mjs`（`forward`，`http` 随行引入） | 转发 `/turns`、`/answer` 到 Python 服务的取流从 `fetch`（undici）改为 `node:http` 请求 | undici 默认 `bodyTimeout` 300 秒：回合里一条长命令（渲染、转写）静默超过 300 秒，流被 undici 掐断（`UND_ERR_BODY_TIMEOUT`；评测 #7/#13 实测复现），页面只见流断、无 done。桌面版智能体同进程无此间隙；`node:http` 客户端默认无 body 超时，状态码与 content-type 照传、NDJSON 原样透传，语义不变 |
+
 Upstream files NOT changed (once planned, found unnecessary): `ui/src/shell/top-bar.tsx` (the "get the desktop app" hint's condition `!studioHost` already covers the web), `ui/src/lib/app-mode.ts` (`hasModes` covers it), `packages/openfilm/studio/server/*` beyond W7 (the host API rides the plugin-server extension; D3 verified).

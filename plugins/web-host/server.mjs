@@ -17,6 +17,7 @@
  * messages to `/api/projects/<id>/history/turns/…` (start, keep, undo).
  */
 import { execFile } from 'node:child_process';
+import http from 'node:http';
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join, resolve, sep } from 'node:path';
@@ -114,14 +115,27 @@ export default (studio) => {
   /** The request's JSON body (a running turn's snapshot may be tens of MB: the whole transcript every few seconds). */
   const body = async (req) => /** @type {any} */ (await readJson(req, 64 << 20));
 
-  /** One turn forwarded: POST to the Python service, its NDJSON event stream piped back untouched. */
+  /**
+   * One turn forwarded: POST to the Python service, its NDJSON event stream piped back untouched.
+   * A plain `node:http` request, not `fetch`: undici's default bodyTimeout (300 s) drops a stream that
+   * sends nothing that long, and a turn can sit silent for minutes inside one long command (a render,
+   * a transcription) — the desktop's in-process agent never crosses that gap, this hop does.
+   */
   const forward = async (path, asked, res) => {
-    const said = await fetch(`${AGENT()}${path}`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-agent-token': TOKEN() },
-      body: JSON.stringify(asked),
+    const up = new URL(`${AGENT()}${path}`);
+    const said = await new Promise((done, broke) => {
+      const call = http.request(
+        {
+          hostname: up.hostname, port: up.port, path: `${up.pathname}${up.search}`, method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-agent-token': TOKEN() },
+        },
+        done,
+      );
+      call.on('error', broke);
+      call.end(JSON.stringify(asked));
     });
-    res.writeHead(said.status, { 'content-type': said.headers.get('content-type') ?? 'application/x-ndjson' });
-    for await (const chunk of said.body) res.write(chunk);
+    res.writeHead(said.statusCode ?? 502, { 'content-type': said.headers['content-type'] ?? 'application/x-ndjson' });
+    for await (const chunk of said) res.write(chunk);
     res.end();
     return undefined;
   };
