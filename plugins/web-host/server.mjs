@@ -161,6 +161,15 @@ export default (studio) => {
     /* the turn's record, for the chat's "in the file manager" — which a browser has none of: the page
        gets the file's place and takes it as a download (A9). No turn: the logs folder, which has no
        download — the page says so */
+    /* the host watched the film queue finish (C4): the pages showing the project hear it here, as
+       `{type:'plugin', plugin:'web-host', data:{type:'export-completed', project}}` */
+    'POST /export-completed': async ({ req }) => {
+      const asked = await body(req);
+      const project = await projectFolder(asked.project);
+      studio.emit(project.path, { type: 'export-completed', project: project.name, at: Date.now() });
+      return { ok: true };
+    },
+
     'POST /chat/reveal': async ({ req }) => {
       const asked = await body(req);
       const dir = await projectFolder(asked.project);

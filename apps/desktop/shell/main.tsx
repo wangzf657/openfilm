@@ -39,4 +39,34 @@ void ready.then(() => {
   createRoot(document.getElementById('root')!).render(<StrictMode><FocusNav /><App />{isDesktop && <SignInDialog />}</StrictMode>);
   /* an editor in a window of its own (src/workbench-windows.mjs) has no chat: the main window's is the project's */
   if (!ownWindow) void mountChat(document.getElementById('of-chat')!);
+  /* the web edition's export notice (C4): the host watched the film queue finish and the plugin
+     pushed it to this project's pages — the desktop's system notification, as the browser's own,
+     shown when this tab is not in front */
+  if (!isDesktop) void import('openfilm/studio-ui/api.ts').then(({ projectEvents }) => {
+    /* the host says which project the page shows now (its hello) and on every switch
+       (StudioHost projectChanged); one event stream watched at a time */
+    let watching: string | null = null;
+    let stop: (() => void) | null = null;
+    const watch = (id: string) => {
+      if (!id || id === watching) return;
+      watching = id;
+      stop?.();
+      stop = projectEvents(id, (event) => {
+        if (event.type !== 'plugin' || event.plugin !== 'web-host') return;
+        const said = (event as { data?: { type?: string; project?: string } }).data;
+        if (said?.type !== 'export-completed' || typeof Notification === 'undefined') return;
+        if (!document.hidden) return;
+        void Notification.requestPermission().then((granted) => {
+          if (granted !== 'granted') return;
+          const notice = new Notification('OpenFilm', { body: `已导出完成：${said.project ?? watching ?? ''}` });
+          notice.onclick = () => { window.focus(); notice.close(); };
+        });
+      });
+    };
+    host.projectChanged = (project) => watch(project.id);
+    void Promise.resolve(host.hello?.()).then((said) => {
+      const now = (said as { project?: { id?: string } | null })?.project;
+      if (now?.id) watch(now.id);
+    });
+  });
 });

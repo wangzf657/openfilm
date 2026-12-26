@@ -178,6 +178,7 @@ await waitAgentHealthy();
 say(`Python 服务就绪：${process.env.AGENT_URL}`);
 
 const { startStudio } = await import('openfilm/server');
+const { watchExportActivity } = await import('./lib/export-watch.mjs');
 studio = await startStudio({
   port: PORT.studio,
   advertise: true, // the desktop's own choice: run.json tells the openfilm commands where Studio is
@@ -186,6 +187,17 @@ studio = await startStudio({
   openBrowser: () => {}, // the address is opened below instead
   openPath: () => {}, // a browser has no "open with the system's app"
   editorDir: SHELL_DIST, // an absolute path is required: a relative one 404s the assets (02-facts 14)
+  /* the film queue watched (C4): a finished export is pushed to that project's pages, which the
+     shell turns into the notice; the desktop's keep-awake and Dock progress have no browser answer */
+  onPluginEvent: watchExportActivity(
+    (active) => { if (active) say('导出进行中（film 队列有活）'); },
+    (project) => {
+      fetch(`${studio.origin}/api/plugins/web-host/export-completed`, {
+        method: 'POST', headers: { 'content-type': 'application/json', 'x-studio-key': studio.key },
+        body: JSON.stringify({ project }),
+      }).catch(() => {});
+    },
+  ),
   /* Studio's own model work (subtitle translation; the desktop's studio-process.mjs:107), one shot
      to the Python service's /ask, the pieces as they come (C5) */
   askAgent: (text, signal, model, images, onText, { light = false } = {}) => new Promise((resolve, reject) => {
