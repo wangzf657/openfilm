@@ -17,10 +17,14 @@ import { destinationAccessKey } from '../../lib/destination-access';
    library, server/export-history.mjs); a project with only earlier exports shows none. It stayed as "Export history"
    (River, 2026-12-12: "I closed the export history, how is it still there", then "closing makes it go").
    Session storage remembers which current cards were dismissed when the project tab is reopened. */
-/** the page runs on the machine whose files these are (the desktop host's own marker; the web
- * edition's host has none) — lib/media-queue goes by the same one */
-const onThisMachine = typeof window !== 'undefined'
-  && (window as { openfilmHost?: { manyConnections?: true } }).openfilmHost?.manyConnections === true;
+/** Whether the page runs on the machine whose files these are: the desktop app's bridge names a system in its
+ * `platform` (win32, darwin); the web edition's says `web`, and a page with no bridge says nothing. Not the host's
+ * `manyConnections`: the web edition's page has that too, being the desktop's own host object. Where there is no
+ * system, a file is neither shown in a manager nor opened in an app: it is taken as a download (lib/export-jobs). */
+const onThisMachine = (): boolean => {
+  const platform = (window as { openfilmNative?: { platform?: string } }).openfilmNative?.platform;
+  return platform !== undefined && platform !== 'web';
+};
 const closedByProject = new Map<string, Set<string>>();
 const CLOSED_KEY = 'openfilm.exportTray.closed';
 function closedOf(projectId: string): Set<string> {
@@ -260,7 +264,7 @@ export const ExportTray = React.forwardRef<ExportTrayHandle, { projectId: string
                 ) : job.status === 'done' && job.outputs[0] ? (
                   <span className="flex shrink-0 items-center gap-0.5">
                     {/* opened in its app only where files can be opened: a page in a plain browser takes the file (below) */}
-                    {!onThisMachine ? null : (
+                    {!onThisMachine() ? null : (
                       <button
                         type="button"
                         onClick={() => fileAction(openExport(job.project || projectId, job.id))}
@@ -273,13 +277,13 @@ export const ExportTray = React.forwardRef<ExportTrayHandle, { projectId: string
                     )}
                     <button
                       type="button"
-                      data-export-download={onThisMachine ? undefined : ''}
+                      data-export-download={onThisMachine() ? undefined : ''}
                       onClick={() => fileAction(revealExport(job.project || projectId, job.id))}
-                      title={t(onThisMachine ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
-                      aria-label={t(onThisMachine ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
+                      title={t(onThisMachine() ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
+                      aria-label={t(onThisMachine() ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
                       className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
                     >
-                      {onThisMachine ? <FolderOpen size={13} /> : <Download size={13} />}
+                      {onThisMachine() ? <FolderOpen size={13} /> : <Download size={13} />}
                     </button>
                     {studioHost?.social && job.kind === 'video' && !(job.ask && 'clip' in job.ask && job.ask.clip)
                       && /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(job.outputs[0]) ? (

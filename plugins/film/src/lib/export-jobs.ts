@@ -206,11 +206,15 @@ export async function cancelExport(projectId: string, jobId: string): Promise<vo
   await call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
 }
 
-/** Whether the page runs on the machine whose files these are: the desktop host says so (`manyConnections`, the
- * marker lib/media-queue goes by too). A page in a plain browser — the web edition — has no file manager to show
- * a file in and no app to open it with: it takes the file as a download instead. */
-const onThisMachine = () => typeof window !== 'undefined'
-  && (window as { openfilmHost?: { manyConnections?: true } }).openfilmHost?.manyConnections === true;
+/** Whether the page runs on the machine whose files these are: the desktop app's bridge names a system in its
+ * `platform`; the web edition's bridge says `web` (its Studio is elsewhere). Not the host's `manyConnections`: the
+ * web edition's page has that marker too, being the desktop's own host object. A page in a browser — the web
+ * edition, or Studio alone with no bridge — has no file manager to show a file in and no app to open it with: it
+ * takes the file as a download instead. */
+const onThisMachine = () => {
+  const platform = typeof window === 'undefined' ? undefined : (window as { openfilmNative?: { platform?: string } }).openfilmNative?.platform;
+  return platform !== undefined && platform !== 'web';
+};
 
 /** A finished export's file, taken to the browser's downloads. The film plugin's own route gives that job's file and
  * nothing else: a page could not simply follow the file's path, since exports are written outside the project. The

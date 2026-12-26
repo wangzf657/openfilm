@@ -38,11 +38,17 @@ type OwnSection = SettingsSection;
    Developer always, for its diagnostics). Read as it is shown: the app may give Studio its host after this module
    has run (a build split into several files) */
 const ownNav = (): Array<{ group: 'settings' | 'help'; sections: OwnSection[] }> => [
-  /* the account is the app's: a page without it (the web edition, `manyConnections` being the
-     desktop host's own marker) opens Settings on General instead (docs/web-patches.md W14) */
-  { group: 'settings', sections: [...(studioHost && (window as { openfilmHost?: { manyConnections?: true } }).openfilmHost?.manyConnections ? ['account' as const] : []), 'general', ...(studioHost?.agents ? ['agents' as const] : []), 'models'] },
+  /* the account is the app's: a page without it opens Settings on General instead — the web edition, whose bridge
+     says `web` in its `platform` (not `manyConnections`, which its page has too: the desktop's own host object)
+     (docs/web-patches.md W14) */
+  { group: 'settings', sections: [...(studioHost && inTheApp() ? ['account' as const] : []), 'general', ...(studioHost?.agents ? ['agents' as const] : []), 'models'] },
   { group: 'help', sections: ['developer'] },
 ];
+/** whether the page runs inside the desktop app, whose bridge names a system: a browser's says `web` or nothing */
+const inTheApp = (): boolean => {
+  const platform = (window as { openfilmNative?: { platform?: string } }).openfilmNative?.platform;
+  return platform !== undefined && platform !== 'web';
+};
 
 
 /** where OpenFilm lives, linked at the foot of the nav */

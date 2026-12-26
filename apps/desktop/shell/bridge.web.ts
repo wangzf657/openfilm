@@ -499,6 +499,11 @@ const ATTACH_PART_BYTES = 8 << 20;
 
 /* the desktop bridge builds both globals (window.openfilmHost and window.openfilmDesktop) from the shim */
 const bridge = await import('./bridge.desktop');
+/* A browser keeps six connections to Studio, whatever the desktop's host object says of the app's: said here, the
+   marker would let the library's pictures go twenty-four at a time (Studio's lib/media-queue) and hold every
+   connection the editor's own requests need. A page shows a file as a download on the same ground — by the shim's
+   `platform`, `web` — never in a file manager (plugins/film lib/export-jobs, the cut plugin's export tray) */
+delete bridge.host.manyConnections;
 export const host = bridge.host;
 export const ownWindow = bridge.ownWindow;
 export const ready = bridge.ready;
