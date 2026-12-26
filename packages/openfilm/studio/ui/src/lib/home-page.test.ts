@@ -76,7 +76,7 @@ test('an empty home stays empty: everything can be taken off it', () => {
 });
 
 test('making one like a video is first in every language, and OpenFilm\'s own skills on it are there', () => {
-  for (const language of ['zh-CN', 'en', 'ja', 'ko', 'es'] as const) {
+  for (const language of ['zh-CN', 'en'] as const) {
     const things = thingsFor(language);
     assert.equal(things[0], FIRST);
     assert.equal(new Set(things).size, things.length);

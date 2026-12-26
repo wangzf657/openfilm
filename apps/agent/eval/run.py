@@ -68,8 +68,9 @@ def main() -> int:
 
     node = shutil.which("node") or str(Path(os.environ.get("OPENFILM_NODE22", "")) or "node")
 
-    def film_look(project_path: str) -> int:
-        done = subprocess.run([node, str(CLI), "film", "look", "1", "3"],
+    def film_look(project_path: str, page: str | None = None) -> int:
+        target = [os.path.relpath(page, project_path).replace(os.sep, "/")] if page else []
+        done = subprocess.run([node, str(CLI), "film", "look"] + target + ["3"],
                               cwd=project_path, capture_output=True, text=True, timeout=5 * 60)
         return done.returncode or 0
 
@@ -134,9 +135,11 @@ def main() -> int:
                                 error = str(event.get("error"))[:200]
                             elif event.get("kind") == "tool_call":
                                 tool_blob.append(json.dumps(event.get("input") or {}, ensure_ascii=False))
-                            elif event.get("kind") == "question" and event.get("requestId"):
-                                # the id to answer lives on the question event, not the tool call
+                            elif event.get("kind") in ("question", "permission") and event.get("requestId"):
+                                # the id to answer lives on the question or permission event, not the
+                                # tool call; a command's confirmation is answered with its option id
                                 ask_id = str(event["requestId"])
+                                ask_is_permission = event.get("kind") == "permission"
                             usage = event.get("usage")
                             if isinstance(usage, dict):
                                 tokens_in += int(usage.get("input", 0) or 0)
@@ -144,8 +147,12 @@ def main() -> int:
                 stream.close()
                 if ask_id is not None:
                     log(f"  #{item['id']}: the agent asked — answering and reading on")
-                    route, payload = "/answer", {"thread": payload["thread"], "requestId": ask_id,
-                                                 "answers": {"q1": {"text": "好，继续吧。"}}}
+                    body = {"thread": payload["thread"], "requestId": ask_id}
+                    if ask_is_permission:
+                        body["permission"] = "allow"
+                    else:
+                        body["answers"] = {"q1": {"text": "好，继续吧。"}}
+                    route, payload = "/answer", body
                     continue
                 break
         except Exception as failure:  # a dropped stream is a failed run, not a crash of the batch
@@ -158,8 +165,11 @@ def main() -> int:
         seconds = round(time.time() - started)
         file_at = expect_file(project["path"], item["expect"])
         through_openfilm = bool(re.search(r"openfilm|film\.html", " ".join(tool_blob)))
-        look = film_look(project["path"]) if file_at else 1
-        ok = done_seen and not error and bool(file_at) and look == 0 and through_openfilm
+        # `openfilm film look` reads a film page; a prompt that wants an export, a subtitle file or a
+        # voice line has none, and its check is the file being there (2026-12-26: runs #18/#19)
+        wants_film = "film.html" in item["expect"]
+        look = (film_look(project["path"], file_at) if file_at.endswith(".html") else film_look(project["path"])) if (wants_film and file_at) else (0 if not wants_film else 1)
+        ok = done_seen and not error and bool(file_at) and (not wants_film or look == 0) and through_openfilm
         rows.append({"id": item["id"], "kind": item["kind"], "ok": int(ok), "seconds": seconds,
                      "tokens_in": tokens_in, "tokens_out": tokens_out, "file": file_at or "",
                      "look": look, "error": error or ""})

@@ -51,6 +51,6 @@ const flow = {
 } as const;
 
 export function flowWords(language: string) {
-  const index = ['en', 'zh-CN', 'ja', 'ko', 'es'].indexOf(language);
+  const index = ['en', 'zh-CN'].indexOf(language);
   return (key: keyof typeof flow) => flow[key][index] ?? flow[key][0];
 }

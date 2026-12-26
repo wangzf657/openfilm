@@ -64,7 +64,7 @@ export interface Things {
 }
 
 /* whether words are in the script of the person's language: a skill of the Community has only those its maker wrote */
-const SCRIPTS: Readonly<Partial<Record<Language, RegExp>>> = { 'zh-CN': /\p{Script=Han}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, ko: /\p{Script=Hangul}/u };
+const SCRIPTS: Readonly<Partial<Record<Language, RegExp>>> = { 'zh-CN': /\p{Script=Han}/u,  };
 const reads = (words: string, language: Language) => (SCRIPTS[language] ? SCRIPTS[language].test(words) : !Object.values(SCRIPTS).some((script) => script.test(words)));
 
 /** What one is for: a summary says that before its colon, and after it how. One that has but its name there is told by the rest. */

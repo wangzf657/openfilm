@@ -6,43 +6,43 @@
 import type { Language } from '../i18n';
 import type { LibraryVoice } from './library-voices';
 
-type Names = readonly [en: string, zh: string, ja: string, ko: string, es: string];
-const LANGUAGES: readonly Language[] = ['en', 'zh-CN', 'ja', 'ko', 'es'];
+type Names = readonly [en: string, zh: string, ];
+const LANGUAGES: readonly Language[] = ['en', 'zh-CN'];
 const say = (names: Names, lang: Language) => names[Math.max(0, LANGUAGES.indexOf(lang))]!;
 
 /** How it sounds: the words a service may use for it, and the one shown. Where it speaks as people do somewhere, that first. */
 const MANNERS: readonly (readonly [words: string, names: Names])[] = [
-  ['粤语', ['Cantonese', '粤语', '広東語', '광둥어', 'Cantonés']],
-  ['四川话', ['Sichuanese', '四川话', '四川方言', '쓰촨 방언', 'Dialecto de Sichuan']],
-  ['河南话', ['Henan dialect', '河南话', '河南方言', '허난 방언', 'Dialecto de Henan']],
-  ['长沙话', ['Changsha dialect', '长沙话', '長沙方言', '창사 방언', 'Dialecto de Changsha']],
-  ['warm inviting welcoming heartfelt', ['Warm', '温暖', 'あたたかい', '따뜻한', 'Cálida']],
-  ['gentle soft tender soothing', ['Gentle', '温柔', 'やさしい', '부드러운', 'Suave']],
-  ['deep low resonant bass baritone', ['Deep', '低沉', '低め', '낮은', 'Grave']],
-  ['calm serene tranquil relaxed mellow chill peaceful', ['Calm', '平静', '落ち着いた', '차분한', 'Tranquila']],
-  ['energetic excited lively upbeat dynamic brisk vibrant', ['Lively', '有活力', '元気', '활기찬', 'Animada']],
-  ['bright cheerful sunny happy playful', ['Bright', '明亮', '明るい', '밝은', 'Alegre']],
-  ['sweet cute', ['Sweet', '甜美', 'かわいい', '귀여운', 'Dulce']],
-  ['friendly amiable approachable kind casual easygoing', ['Friendly', '亲切', '親しみやすい', '친근한', 'Cercana']],
-  ['confident assured authoritative bold strong', ['Confident', '自信', '自信のある', '자신감 있는', 'Segura']],
-  ['steady composed grounded measured reassuring', ['Steady', '沉稳', '安定した', '안정적인', 'Firme']],
-  ['professional formal polished refined serious', ['Professional', '专业', 'プロらしい', '전문적인', 'Profesional']],
-  ['clear crisp articulate precise clean', ['Clear', '清晰', 'はっきり', '또렷한', 'Clara']],
-  ['rich full velvety silky smooth', ['Rich', '醇厚', '豊か', '풍부한', 'Aterciopelada']],
-  ['raspy husky gravelly breathy airy', ['Husky', '沙哑', 'ハスキー', '허스키한', 'Ronca']],
-  ['expressive dramatic intense emotional', ['Expressive', '有感染力', '表情豊か', '표현력 있는', 'Expresiva']],
-  ['wise mature', ['Mature', '成熟', '大人っぽい', '성숙한', 'Madura']],
-  ['natural neutral pleasant conversational', ['Natural', '自然', '自然', '자연스러운', 'Natural']],
+  ['粤语', ['Cantonese', '粤语',]],
+  ['四川话', ['Sichuanese', '四川话',]],
+  ['河南话', ['Henan dialect', '河南话',]],
+  ['长沙话', ['Changsha dialect', '长沙话',]],
+  ['warm inviting welcoming heartfelt', ['Warm', '温暖',]],
+  ['gentle soft tender soothing', ['Gentle', '温柔',]],
+  ['deep low resonant bass baritone', ['Deep', '低沉',]],
+  ['calm serene tranquil relaxed mellow chill peaceful', ['Calm', '平静',]],
+  ['energetic excited lively upbeat dynamic brisk vibrant', ['Lively', '有活力',]],
+  ['bright cheerful sunny happy playful', ['Bright', '明亮',]],
+  ['sweet cute', ['Sweet', '甜美',]],
+  ['friendly amiable approachable kind casual easygoing', ['Friendly', '亲切',]],
+  ['confident assured authoritative bold strong', ['Confident', '自信',]],
+  ['steady composed grounded measured reassuring', ['Steady', '沉稳',]],
+  ['professional formal polished refined serious', ['Professional', '专业',]],
+  ['clear crisp articulate precise clean', ['Clear', '清晰',]],
+  ['rich full velvety silky smooth', ['Rich', '醇厚',]],
+  ['raspy husky gravelly breathy airy', ['Husky', '沙哑',]],
+  ['expressive dramatic intense emotional', ['Expressive', '有感染力',]],
+  ['wise mature', ['Mature', '成熟',]],
+  ['natural neutral pleasant conversational', ['Natural', '自然',]],
 ];
 /** What it is for. */
 export type VoiceUse = 'story' | 'teach' | 'chat' | 'video' | 'character' | 'ad';
 export const VOICE_USES: readonly { id: VoiceUse; words: readonly string[]; name: Names }[] = [
-  { id: 'story', words: ['narrative story', 'narrator', 'narration', 'storyteller', 'storytelling', 'audiobook', '有声阅读'], name: ['Stories', '讲故事', '朗読', '이야기', 'Relatos'] },
-  { id: 'teach', words: ['informative educational', 'instructor', 'teacher', 'educational', 'explainer', '教学场景'], name: ['Explaining', '讲解', '解説', '해설', 'Explicar'] },
-  { id: 'video', words: ['social media', '视频配音', '剪映同款', '抖音同款'], name: ['Short videos', '短视频', 'ショート動画', '짧은 영상', 'Vídeos cortos'] },
-  { id: 'chat', words: ['conversational', 'casual', 'support', '客服场景', '豆包同款'], name: ['Chat', '聊天', '会話', '대화', 'Conversación'] },
-  { id: 'character', words: ['characters animation', 'character', 'villain', '趣味口音', '角色扮演'], name: ['Characters', '角色', 'キャラクター', '캐릭터', 'Personajes'] },
-  { id: 'ad', words: ['advertisement', 'entertainment tv', 'announcer', 'commercial', 'promo'], name: ['Ads', '广告', '広告', '광고', 'Anuncios'] },
+  { id: 'story', words: ['narrative story', 'narrator', 'narration', 'storyteller', 'storytelling', 'audiobook', '有声阅读'], name: ['Stories', '讲故事',] },
+  { id: 'teach', words: ['informative educational', 'instructor', 'teacher', 'educational', 'explainer', '教学场景'], name: ['Explaining', '讲解',] },
+  { id: 'video', words: ['social media', '视频配音', '剪映同款', '抖音同款'], name: ['Short videos', '短视频',] },
+  { id: 'chat', words: ['conversational', 'casual', 'support', '客服场景', '豆包同款'], name: ['Chat', '聊天',] },
+  { id: 'character', words: ['characters animation', 'character', 'villain', '趣味口音', '角色扮演'], name: ['Characters', '角色',] },
+  { id: 'ad', words: ['advertisement', 'entertainment tv', 'announcer', 'commercial', 'promo'], name: ['Ads', '广告',] },
 ];
 export const wordOfUse = (id: VoiceUse, lang: Language): string => say(VOICE_USES.find((use) => use.id === id)!.name, lang);
 

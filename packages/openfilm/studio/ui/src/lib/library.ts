@@ -295,7 +295,7 @@ export function defaultTextWords(): string {
 }
 
 /** The words a style of text is shown with, in the app's language: its tile says them, and so does what goes into a film with nothing typed. */
-export const sampleWords = (lang: Language): string => (lang === 'zh-CN' ? '花字' : lang === 'ja' ? '文字' : lang === 'ko' ? '글자' : 'Aa');
+export const sampleWords = (): string => '花字';
 
 /** A file of the library by its place there. */
 /* `v`: the pictures were drawn again in place (2026-10-31): a copy kept from before is not used */

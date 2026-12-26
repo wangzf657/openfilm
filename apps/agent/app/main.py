@@ -120,7 +120,9 @@ def _user_message(text: str, images: list[dict[str, str]] | None, context: str |
 
 
 def _resume_value(answer: Answer) -> Any:
-    """The interrupt's resume value: ask_person's answers as text, a command confirmation as the option id."""
+    """The interrupt's resume value: ask_person's answer as the HITL decision its middleware checks
+    (a `respond` decision, its message the ToolMessage's text), a command confirmation as the option
+    id (the sandbox's own interrupt takes a plain string)."""
     if answer.permission is not None:
         return answer.permission
     if answer.answers:
@@ -128,7 +130,7 @@ def _resume_value(answer: Answer) -> Any:
         for key, value in answer.answers.items():
             text = value.get("text") if isinstance(value, dict) else value
             said.append(f"{key}: {text}")
-        return "\n".join(said)
+        return {"type": "respond", "message": "\n".join(said)}
     return ""
 
 

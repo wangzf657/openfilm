@@ -4,7 +4,7 @@ import { TRIES, triesFor } from './home-tries.ts';
 import { partsOf, thingsFor } from './home-page.ts';
 import { SCENES } from './scene-cards.ts';
 
-const LANGUAGES = ['zh-CN', 'en', 'ja', 'ko', 'es'] as const;
+const LANGUAGES = ['zh-CN', 'en'] as const;
 
 test('every skill of OpenFilm\'s own that stands on the home at first has something to say to it, in every language', () => {
   for (const language of LANGUAGES) for (const { kind, id } of thingsFor(language).map(partsOf)) {

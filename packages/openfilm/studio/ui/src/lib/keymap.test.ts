@@ -7,9 +7,6 @@ import {
 } from './keymap.ts';
 import type { KeyPress } from './key-press.ts';
 import { en } from '../i18n/en.ts';
-import { es } from '../i18n/es.ts';
-import { ja } from '../i18n/ja.ts';
-import { ko } from '../i18n/ko.ts';
 import { zhCN } from '../i18n/zh-CN.ts';
 
 const press = (key: string, mods: Partial<KeyPress> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...mods });
@@ -66,10 +63,10 @@ function twice(keymap: Keymap, isMac: boolean): string[] {
   return doubled;
 }
 
-test('the editor\'s own: the way of working alone, no tabs (every other key is a plugin\'s), named in the five languages', () => {
+test('the editor\'s own: the way of working alone, no tabs (every other key is a plugin\'s), named in the two languages', () => {
   assert.deepEqual(OWN_KEYS.actions.map((a) => [a.id, a.keys]), [['work-mode', ['mod+e']]]);
   assert.deepEqual(OWN_KEYS.tabs, []);
-  for (const [lang, words] of Object.entries({ en, es, ja, ko, zhCN })) {
+  for (const [lang, words] of Object.entries({ en, zhCN })) {
     const shortcuts = (words as { settings?: { shortcuts?: { actions?: Record<string, string> } } }).settings?.shortcuts;
     assert.ok(shortcuts?.actions?.['work-mode']?.trim(), lang);
   }

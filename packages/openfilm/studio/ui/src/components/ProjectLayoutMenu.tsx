@@ -129,7 +129,7 @@ export function ProjectLayoutMenu({ className, value, spec, title, onChange, onR
   };
   const label = t('layout.title');
   /* the blocks the presets are named by (the edit's inspector), in this language */
-  const beside = besideBlocks(spec).map(b => b.title?.[language] ?? b.title?.en ?? b.id).join(language.startsWith('zh') || language === 'ja' ? '、' : ', ');
+  const beside = besideBlocks(spec).map(b => b.title?.[language] ?? b.title?.en ?? b.id).join(language.startsWith('zh') ? '、' : ', ');
   const presetName = (id: string) => id === 'without' ? t('layout.preset_without').replace('{name}', beside)
     : id === 'vertical' ? t('layout.preset_vertical') : beside ? t('layout.preset_with').replace('{name}', beside) : t('layout.shape_standard');
   /* each preset as it would look here; of panels that keep their places, each shape (LAYOUT_SHAPES) with the blocks as

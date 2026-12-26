@@ -4,9 +4,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { en } from '../i18n/en.ts';
-import { es } from '../i18n/es.ts';
-import { ja } from '../i18n/ja.ts';
-import { ko } from '../i18n/ko.ts';
 import { zhCN } from '../i18n/zh-CN.ts';
 
 const src = fileURLToPath(new URL('..', import.meta.url));
@@ -54,7 +51,7 @@ test('every share problem said by its code is a phrase in each language', () => 
   for (const [table, keys] of Object.entries(phrases)) {
     assert.ok(keys.length, `CommunityShare.tsx's ${table} read`);
     for (const key of keys) {
-      for (const [language, words] of Object.entries({ en, zhCN, ja, ko, es })) {
+      for (const [language, words] of Object.entries({ en, zhCN })) {
         if (typeof (words.assetDrawer as Record<string, unknown> | undefined)?.[key] !== 'string') missing.push(`${language}: ${table} ${key}`);
       }
     }

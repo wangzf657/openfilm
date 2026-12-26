@@ -20,9 +20,10 @@ _ONE_WORD = {
     "curl", "wget", "ssh", "scp", "sftp", "rsync", "ftp", "ftps", "telnet", "nc", "ncat", "netcat",
     "ping", "npx",  # npx runs a package off the registry
     "invoke-webrequest", "invoke-restmethod", "iwr", "irm", "invoke-expression", "iex",
-    # the machine outside the project
+    # the machine outside the project (`format` is every ffprobe flag's word — it says nothing
+    # about a disk here; the paths are the sandbox's to keep, not this table's)
     "reg", "regedit", "regsvr32", "sc", "schtasks", "setx", "shutdown", "restart-computer",
-    "taskkill", "tskill", "pkill", "kill", "killall", "diskpart", "format", "mkfs", "dd",
+    "taskkill", "tskill", "pkill", "kill", "killall", "diskpart", "mkfs", "dd",
     "apt", "apt-get", "winget", "choco", "scoop", "brew", "dnf", "yum", "apk",
 }
 

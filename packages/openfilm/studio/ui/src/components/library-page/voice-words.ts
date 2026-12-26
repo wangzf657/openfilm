@@ -9,6 +9,6 @@ import { languageName, mannersOf, usesOf, wordOfUse } from '@/lib/voice-words';
 export function voiceWords(voice: LibraryVoice, lang: Language, t: (key: string) => string, withLanguage = true): string {
   const who = voice.gender === 'f' || voice.gender === 'm' ? t(`libraryPage.voice_${voice.gender}`) : '';
   const how = mannersOf(voice, lang);
-  const manners = (how.length ? how : usesOf(voice).slice(0, 2).map((use) => wordOfUse(use, lang))).join(lang === 'zh-CN' || lang === 'ja' ? '、' : ', ');
+  const manners = (how.length ? how : usesOf(voice).slice(0, 2).map((use) => wordOfUse(use, lang))).join(lang === 'zh-CN' ? '、' : ', ');
   return [withLanguage && voice.language ? languageName(voice.language.split('-')[0]!, lang) : '', who, manners].filter(Boolean).join(' · ');
 }

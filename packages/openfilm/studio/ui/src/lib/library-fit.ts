@@ -6,8 +6,8 @@
 import type { Language } from '../i18n';
 import type { LibraryItem } from './library';
 
-type Names = readonly [en: string, zh: string, ja: string, ko: string, es: string];
-const LANGUAGES: readonly Language[] = ['en', 'zh-CN', 'ja', 'ko', 'es'];
+type Names = readonly [en: string, zh: string, ];
+const LANGUAGES: readonly Language[] = ['en', 'zh-CN'];
 const say = (names: Names, lang: Language) => names[Math.max(0, LANGUAGES.indexOf(lang))]!;
 
 /** What is known of a film. */
@@ -21,21 +21,21 @@ export interface FilmFacts {
 
 /** What a film's name says it is about, the music made for that, the looks its pictures go in, and how it is said. */
 const ABOUT: readonly { words: RegExp; tags: readonly string[]; looks?: readonly string[]; name: Names }[] = [
-  { words: /旅|游记|出行|公路|京都|海边|trip|travel|journey|여행|viaje/i, tags: ['travel', 'folk'], looks: ['travel', 'nature'], name: ['Goes with travel', '适合旅行', '旅に合う', '여행에 어울림', 'Va con un viaje'] },
-  { words: /美食|咖啡|探店|餐|吃|烘焙|菜|caf[eé]|coffee|food|cook|recipe|料理|カフェ|카페|음식|요리|comida|cocina/i, tags: ['cooking', 'lofi', 'jazz'], looks: ['cooking', 'food'], name: ['Goes with food and cafés', '适合美食和探店', '料理やカフェに合う', '음식·카페에 어울림', 'Va con comida y cafés'] },
-  { words: /生日|派对|婚|新年|春节|圣诞|节日|贺|birthday|party|wedding|new year|christmas|holiday|誕生|お祝い|생일|결혼|새해|cumple|boda|fiesta|navidad/i, tags: ['holiday', 'happy', 'romantic'], looks: ['happy', 'romantic'], name: ['Goes with a celebration', '适合庆祝', 'お祝いに合う', '축하하는 날에 어울림', 'Va con una celebración'] },
-  { words: /品牌|产品|发布|宣传|公司|企业|开箱|新品|brand|product|launch|promo|company|corporate|ブランド|製品|会社|브랜드|제품|회사|marca|producto|empresa/i, tags: ['corporate', 'tech', 'confident'], looks: ['minimal', 'fashion', 'clean'], name: ['Goes with a product or a brand', '适合产品和品牌', '商品やブランドに合う', '제품·브랜드에 어울림', 'Va con un producto o una marca'] },
-  { words: /教程|科普|讲解|课|说明|知识|步骤|tutorial|explain|how to|lesson|course|解説|講座|강의|설명|curso|c[oó]mo/i, tags: ['explainer', 'focused', 'documentary'], name: ['Goes with explaining', '适合讲解', '解説に合う', '설명에 어울림', 'Va con una explicación'] },
-  { words: /孩子|宝宝|儿童|猫|狗|宠物|kid|baby|child|\bcats?\b|\bdogs?\b|\bpets?\b|子ども|赤ちゃん|아이|아기|강아지|고양이|niñ|beb[eé]|mascota/i, tags: ['kids', 'playful'], looks: ['cute', 'playful', 'happy'], name: ['Goes with children and pets', '适合孩子和宠物', '子どもやペットに合う', '아이·반려동물에 어울림', 'Va con niños y mascotas'] },
-  { words: /预告|大片|悬疑|trailer|teaser|thriller|予告|예고|tr[aá]iler/i, tags: ['trailer', 'cinematic', 'epic'], looks: ['trailer', 'epic', 'cinematic-look'], name: ['Goes with a trailer', '适合预告片', '予告編に合う', '예고편에 어울림', 'Va con un tráiler'] },
-  { words: /夜|city|night|都市|城市|街|도시|밤|ciudad|noche/i, tags: ['city', 'night'], looks: ['night', 'city', 'neon'], name: ['Goes with the city at night', '适合城市和夜晚', '街や夜に合う', '도시와 밤에 어울림', 'Va con la ciudad de noche'] },
-  { words: /vlog|日常|周末|生活|日记|diary|daily|weekend|日記|일상|주말|diario|semana/i, tags: ['vlog', 'morning'], looks: ['vlog', 'morning', 'airy'], name: ['Goes with everyday life', '适合日常', '日常に合う', '일상에 어울림', 'Va con el día a día'] },
+  { words: /旅|游记|出行|公路|京都|海边|trip|travel|journey|여행|viaje/i, tags: ['travel', 'folk'], looks: ['travel', 'nature'], name: ['Goes with travel', '适合旅行',] },
+  { words: /美食|咖啡|探店|餐|吃|烘焙|菜|caf[eé]|coffee|food|cook|recipe|料理|カフェ|카페|음식|요리|comida|cocina/i, tags: ['cooking', 'lofi', 'jazz'], looks: ['cooking', 'food'], name: ['Goes with food and cafés', '适合美食和探店',] },
+  { words: /生日|派对|婚|新年|春节|圣诞|节日|贺|birthday|party|wedding|new year|christmas|holiday|誕生|お祝い|생일|결혼|새해|cumple|boda|fiesta|navidad/i, tags: ['holiday', 'happy', 'romantic'], looks: ['happy', 'romantic'], name: ['Goes with a celebration', '适合庆祝',] },
+  { words: /品牌|产品|发布|宣传|公司|企业|开箱|新品|brand|product|launch|promo|company|corporate|ブランド|製品|会社|브랜드|제품|회사|marca|producto|empresa/i, tags: ['corporate', 'tech', 'confident'], looks: ['minimal', 'fashion', 'clean'], name: ['Goes with a product or a brand', '适合产品和品牌',] },
+  { words: /教程|科普|讲解|课|说明|知识|步骤|tutorial|explain|how to|lesson|course|解説|講座|강의|설명|curso|c[oó]mo/i, tags: ['explainer', 'focused', 'documentary'], name: ['Goes with explaining', '适合讲解',] },
+  { words: /孩子|宝宝|儿童|猫|狗|宠物|kid|baby|child|\bcats?\b|\bdogs?\b|\bpets?\b|子ども|赤ちゃん|아이|아기|강아지|고양이|niñ|beb[eé]|mascota/i, tags: ['kids', 'playful'], looks: ['cute', 'playful', 'happy'], name: ['Goes with children and pets', '适合孩子和宠物',] },
+  { words: /预告|大片|悬疑|trailer|teaser|thriller|予告|예고|tr[aá]iler/i, tags: ['trailer', 'cinematic', 'epic'], looks: ['trailer', 'epic', 'cinematic-look'], name: ['Goes with a trailer', '适合预告片',] },
+  { words: /夜|city|night|都市|城市|街|도시|밤|ciudad|noche/i, tags: ['city', 'night'], looks: ['night', 'city', 'neon'], name: ['Goes with the city at night', '适合城市和夜晚',] },
+  { words: /vlog|日常|周末|生活|日记|diary|daily|weekend|日記|일상|주말|diario|semana/i, tags: ['vlog', 'morning'], looks: ['vlog', 'morning', 'airy'], name: ['Goes with everyday life', '适合日常',] },
 ];
 const WHY: Readonly<Record<'same' | 'quiet' | 'fast' | 'slow', Names>> = {
-  same: ['{s} s, as long as the film', '{s} 秒，和片子差不多长', '{s}秒、作品とほぼ同じ長さ', '{s}초, 작품과 비슷한 길이', '{s} s, lo que dura el vídeo'],
-  quiet: ['quiet under the talking', '安静，不抢说话', '話し声のじゃまをしない', '말소리를 가리지 않음', 'no tapa la voz'],
-  fast: ['keeps up with quick cuts', '跟得上快节奏的剪切', '速いカットに合う', '빠른 컷에 맞음', 'sigue los cortes rápidos'],
-  slow: ['slow, for long shots', '慢，配得上长镜头', 'ゆっくり、長いショット向き', '느려서 긴 장면에 맞음', 'lenta, para planos largos'],
+  same: ['{s} s, as long as the film', '{s} 秒，和片子差不多长'],
+  quiet: ['quiet under the talking', '安静，不抢说话'],
+  fast: ['keeps up with quick cuts', '跟得上快节奏的剪切'],
+  slow: ['slow, for long shots', '慢，配得上长镜头'],
 };
 
 type Piece = Pick<LibraryItem, 'id' | 'tags' | 'durationMs'> & { bpm?: number; energy?: number };
@@ -54,7 +54,7 @@ export function fitOf(piece: Piece, film: FilmFacts, lang: Language): { score: n
   reasons.sort((a, b) => b[0] - a[0]);
   /* one that stops long before the film does is behind one that carries it to its end */
   const short = film.durationMs >= 6000 && length < film.durationMs * 0.7 ? 2 : 0;
-  const joined = lang === 'zh-CN' ? '，' : lang === 'ja' ? '、' : ', ';
+  const joined = lang === 'zh-CN' ? '，' : ', ';
   return { score: reasons.reduce((sum, [score]) => sum + score, 0) - short, why: reasons.slice(0, 2).map(([, said]) => said).join(joined) };
 }
 

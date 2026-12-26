@@ -1,8 +1,17 @@
 # Removed paths (this branch's registry)
 
-The `web` branch (from 2026-12-25) removed no upstream code in phase 0 (the phase's own constraint), so the list is
-empty for now. When W0 (the trim) starts, each class of deletions registers its patterns here, to check against on
-every upstream merge.
+The `web` branch removed no upstream code in phase 0 (the phase's own constraint). From phase 1's W0 trim on, each
+deletion registers its pattern here, to check against on every upstream merge.
 
 Format: one path per line (relative to the repo root, globs allowed), a space, and the class in the architecture
 notes' §3.1 table.
+
+.claude-plugin/ 3.4
+.codex-plugin/ 3.4
+skills/ 3.4
+.changeset/ 3.6
+patches/ 3.6
+apps/desktop/CHANGELOG.md 3.6
+.github/workflows/desktop.yml 3.6
+.github/workflows/release.yml 3.6
+.github/workflows/agents.yml 3.6

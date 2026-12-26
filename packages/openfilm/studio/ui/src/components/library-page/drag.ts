@@ -6,7 +6,6 @@
  * What follows the pointer is small and hangs below it: the row it is over stays in sight.
  */
 import type * as React from 'react';
-import { currentLanguage } from '@/i18n';
 import { libraryDragItem, sampleWords, TEXT_COMPONENT } from '@/lib/library';
 import { carryLocalMedia } from '@/lib/local-media';
 import { dragPicture, dragSaid, setResourceDragData, type ResourceDragItem } from '@/lib/resource-drag';
@@ -33,7 +32,7 @@ export function dragThings(event: React.DragEvent<HTMLElement>, things: readonly
   /* words say in the film what their tile says here: what was typed over them, else its own */
   const typed = wordsCell.get().text.trim();
   const made = first.kind === 'item' && first.item.kind === 'page' && first.item.id !== TEXT_COMPONENT;
-  const item = carried && first.kind === 'item' && first.item.cat === 'text' ? { ...carried, words: typed || (made ? '' : sampleWords(currentLanguage())) } : carried;
+  const item = carried && first.kind === 'item' && first.item.cat === 'text' ? { ...carried, words: typed || (made ? '' : sampleWords()) } : carried;
   if (first.kind === 'file') {
     const files = [first, ...(runs(first) ? things.filter((thing): thing is ThingOf<'file'> => thing.kind === 'file' && thing !== first) : [])]
       .map(({ file }): ResourceDragItem => ({ ...file, saved: file.path }));

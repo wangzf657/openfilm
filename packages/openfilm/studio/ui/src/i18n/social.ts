@@ -141,7 +141,7 @@ export const creatorLabels = {
 } as const satisfies Record<CreatorPlatform, Record<'assist' | 'hint' | 'resume' | 'link', keyof typeof labels>>;
 
 export function socialWords(language: string) {
-  const i = ['en', 'zh-CN', 'ja', 'ko', 'es'].indexOf(language);
+  const i = ['en', 'zh-CN'].indexOf(language);
   return (key: keyof typeof labels) => labels[key][i] ?? labels[key][0];
 }
 export function platformLabel(platform: Platform, language: string) {

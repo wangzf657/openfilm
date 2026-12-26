@@ -57,7 +57,7 @@ const COLORS: Readonly<Record<Tone, readonly string[]>> = {
   purple: ['purple', '紫色', '紫', '보라색', 'morado'], pink: ['pink', '粉色', 'ピンク', '분홍색', 'rosa'], brown: ['brown', '棕色', '茶色', '갈색', 'marrón'],
   black: ['black', '黑色', '黒', '검은색', 'negro'], grey: ['grey', '灰色', 'グレー', '회색', 'gris'], white: ['white', '白色', '白', '흰색', 'blanco'],
 };
-const LANGUAGES = ['en', 'zh-CN', 'ja', 'ko', 'es'];
+const LANGUAGES = ['en', 'zh-CN'];
 const place = (lang: string) => Math.max(0, LANGUAGES.indexOf(lang));
 const MONTHS: Readonly<Record<string, readonly string[]>> = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],

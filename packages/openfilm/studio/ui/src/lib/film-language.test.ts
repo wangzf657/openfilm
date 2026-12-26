@@ -11,10 +11,10 @@ const ES = 'Cada tormenta empieza con una sola gota.\nMira dónde empieza la llu
 
 test('a film\'s words start in the language its subtitles are written in, one of the Community\'s five', () => {
   assert.equal(filmWordsLanguage('', ZH), 'zh-CN');
-  assert.equal(filmWordsLanguage('', JA), 'ja');
-  assert.equal(filmWordsLanguage('', KO), 'ko');
+  assert.equal(filmWordsLanguage('', JA), 'en');
+  assert.equal(filmWordsLanguage('', KO), 'en');
   assert.equal(filmWordsLanguage('', EN), 'en');
-  assert.equal(filmWordsLanguage('', ES), 'es');
+  assert.equal(filmWordsLanguage('', ES), 'en');
   /* the Community's Chinese is one: 繁體 is Chinese too */
   assert.equal(subtitlesLanguage('今天，我們一起來看看這部電影是怎麼做出來的'), 'zh-CN');
   /* English words in Chinese subtitles leave them Chinese */
@@ -34,9 +34,10 @@ test('with no subtitles, or none whose language can be told or is one of the fiv
 });
 
 test('the language the person chose (in its draft, or the film\'s as listed) is kept, whatever its subtitles say', () => {
-  assert.equal(filmWordsLanguage('ja', ZH), 'ja');
-  assert.equal(filmWordsLanguage('en', KO), 'en');
+  assert.equal(filmWordsLanguage('en', ZH), 'en');
+  assert.equal(filmWordsLanguage('zh-CN', EN), 'zh-CN');
+  /* the two languages are en and zh-CN; one that is not Studio's is not a choice: its subtitles say it */
+  assert.equal(filmWordsLanguage('ja', ZH), 'zh-CN');
   assert.equal(filmWordsLanguage('zh-CN', ''), 'zh-CN');
-  /* one that is not the Community's is not a choice: its subtitles say it */
-  assert.equal(filmWordsLanguage('fr', ES), 'es');
+  assert.equal(filmWordsLanguage('fr', ES), 'en');
 });

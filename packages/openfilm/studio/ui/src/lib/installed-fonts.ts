@@ -36,7 +36,7 @@ const same = (a: string, b: string) => a.toLowerCase().replace(/[\s-]/g, '') ===
 /** The one by this name, whichever of its names it is. */
 export const fontBy = (all: readonly InstalledFont[], family: string): InstalledFont | undefined => all.find((font) => same(font.family, family)) ?? all.find((font) => font.aliases?.some((alias) => same(alias, family)));
 
-const SCRIPT: Partial<Record<Language, RegExp>> = { 'zh-CN': /\p{Script=Han}/u, ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u, ko: /\p{Script=Hangul}/u };
+const SCRIPT: Partial<Record<Language, RegExp>> = { 'zh-CN': /\p{Script=Han}/u,  };
 /** What it is called in the person's own letters, where it has such a name. */
 export const fontName = (font: InstalledFont, lang: Language): string => {
   const own = SCRIPT[lang];

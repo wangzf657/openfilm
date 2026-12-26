@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import { CAPTIONS, folderOf, folderPlace, FREE, LIBRARY_GROUPS, LIBRARY_KINDS, OWN_SKILLS, parseSpot, refOf, refPlace, REFS, sameSpot, spotNamed, TIDY } from './library-kinds.ts';
 import { en } from '../i18n/en.ts';
 import { zhCN } from '../i18n/zh-CN.ts';
-import { ja } from '../i18n/ja.ts';
-import { ko } from '../i18n/ko.ts';
-import { es } from '../i18n/es.ts';
 
 test('sixteen kinds, each once, in three classes: one\'s own, what is ready-made, what does the work', () => {
   assert.equal(LIBRARY_KINDS.length, 16);
@@ -13,9 +10,9 @@ test('sixteen kinds, each once, in three classes: one\'s own, what is ready-made
   assert.deepEqual(LIBRARY_GROUPS.map((group) => [group.name, group.kinds.length]), [['mine', 4], ['ready', 8], ['help', 4]]);
 });
 
-test('every class with what it is in a sentence, every kind, and every place inside one, has its word in the five languages', () => {
+test('every class with what it is in a sentence, every kind, and every place inside one, has its word in the two languages', () => {
   const names = [...LIBRARY_KINDS, ...LIBRARY_GROUPS.flatMap((group) => [group.name, `${group.name}Say`]), 'ref', 'stock', 'caption'];
-  for (const [name, table] of Object.entries({ en, zhCN, ja, ko, es })) {
+  for (const [name, table] of Object.entries({ en, zhCN })) {
     const words = (table as unknown as { libraryKinds: Record<string, string> }).libraryKinds;
     for (const word of names) assert.ok(words[word]?.trim(), `${name} has no word for ${word}`);
     /* told apart in the list by their names alone */

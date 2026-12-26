@@ -50,7 +50,7 @@ const labels = {
 } as const;
 
 export function versionWords(lang: string) {
-  const index = ['en', 'zh-CN', 'ja', 'ko', 'es'].indexOf(lang);
+  const index = ['en', 'zh-CN'].indexOf(lang);
   return (key: keyof typeof labels, n?: number) =>
     (labels[key][index] ?? labels[key][0]).replace('{n}', String(n));
 }

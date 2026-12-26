@@ -51,6 +51,6 @@ const labels = {
 } as const;
 
 export function batchWords(language: string) {
-  const index = ['en', 'zh-CN', 'ja', 'ko', 'es'].indexOf(language);
+  const index = ['en', 'zh-CN'].indexOf(language);
   return (key: keyof typeof labels) => labels[key][index] ?? labels[key][0];
 }

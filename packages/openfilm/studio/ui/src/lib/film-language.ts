@@ -11,7 +11,7 @@
 import { textLanguage } from './translate-text.ts';
 
 /** The languages a film's words are written in (the Community's five). */
-export const WORDS_LANGUAGES = ['en', 'zh-CN', 'ja', 'ko', 'es'] as const;
+export const WORDS_LANGUAGES = ['en', 'zh-CN'] as const;
 
 /** The Community's language its subtitles are written in; null when there are none, or it cannot be told, or it is not one of the five. */
 export function subtitlesLanguage(subtitles: string | null | undefined): string | null {

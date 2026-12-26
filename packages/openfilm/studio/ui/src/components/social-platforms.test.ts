@@ -33,7 +33,7 @@ test('creator catalog is complete and every localized action is defined', () => 
   assert.equal(overseas.length, 8);
   assert.deepEqual(new Set(creatorPlatforms), new Set(platforms));
   assert.deepEqual(new Set(examples.map(([platform]) => platform)), new Set(Object.keys(profiles)));
-  for (const language of ['en', 'zh-CN', 'ja', 'ko', 'es']) {
+  for (const language of ['en', 'zh-CN']) {
     const s = socialWords(language);
     for (const platform of platforms) {
       assert.ok(s(platform).trim());

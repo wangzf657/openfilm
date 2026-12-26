@@ -4,22 +4,16 @@
  * filled by the caller.
  *
  * The language is the person's choice in Settings → General, kept in localStorage `openfilm.language`, or the
- * system's ("system", the default: the first of the browser's languages there is a table for, else English). It is
+ * system's ("system", the default: the first of the browser's languages there is a table for, else Chinese — the web edition's own, W0-2). It is
  * shown as `<html lang>`, which an app embedding Studio reads to match it.
  */
 import React from 'react';
 import { en } from './en.ts';
-import { es } from './es.ts';
-import { ja } from './ja.ts';
-import { ko } from './ko.ts';
 import { zhCN } from './zh-CN.ts';
 
 export const LANGUAGES = [
   { code: 'en', name: 'English', words: en },
   { code: 'zh-CN', name: '简体中文', words: zhCN },
-  { code: 'ja', name: '日本語', words: ja },
-  { code: 'ko', name: '한국어', words: ko },
-  { code: 'es', name: 'Español', words: es },
 ] as const;
 
 export type Language = (typeof LANGUAGES)[number]['code'];
@@ -69,7 +63,7 @@ export function languageFor(asked: readonly string[]): Language {
     const found = LANGUAGES.find((l) => l.code === base);
     if (found) return found.code;
   }
-  return 'en';
+  return 'zh-CN'; // the web edition's own: no table for what the browser asked → Chinese (W0-2)
 }
 
 function savedChoice(): LanguageChoice {
@@ -82,7 +76,7 @@ function savedChoice(): LanguageChoice {
 function current(): Language {
   const choice = savedChoice();
   if (choice !== 'system') return choice;
-  return typeof navigator === 'undefined' ? 'en' : languageFor(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  return typeof navigator === 'undefined' ? 'zh-CN' : languageFor(navigator.languages?.length ? navigator.languages : [navigator.language]);
 }
 
 /** The words plugins brought (addPluginWords), by language: `{ plugin: { <id>: … } }`. */

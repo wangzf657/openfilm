@@ -48,8 +48,7 @@ test('what each condition means', () => {
   assert.equal(is(file('a.jpg'), 'sees:ocean'), false);
   assert.deepEqual((['color:blue', 'color:red'] as const).map((id) => is(file('a.jpg'), id, { ...none, colors: () => new Set(['blue', 'white']) })), [true, false]);
   assert.equal(is(file('a.jpg'), 'color:blue'), false);
-  assert.deepEqual((['en', 'zh-CN', 'ja', 'ko', 'es'] as const).map((lang) => conditionWord('color:blue', lang)), ['blue', '蓝色', '青', '파란색', 'azul']);
-  assert.equal(conditionWord('drone', 'ko'), '드론');
+  assert.deepEqual((['en', 'zh-CN'] as const).map((lang) => conditionWord('color:blue', lang)), ['blue', '蓝色']);
 });
 
 test('a month and a year are told as they are said', () => {
@@ -59,11 +58,9 @@ test('a month and a year are told as they are said', () => {
   assert.deepEqual(told('3月', 'zh-CN'), ['on:2026-03']);
   assert.deepEqual(parseSearch('Sept 2025 beach', 'en', NOW), { conditions: ['on:2025-09'], words: ['beach'] });
   assert.deepEqual(told('in 2025', 'en'), ['on:2025']);
-  assert.deepEqual(told('2026년 1월', 'ko'), ['on:2026-01']);
-  assert.deepEqual(told('octubre de 2026', 'es'), ['on:2026-10']);
   /* a number alone is a word: a folder may be called so */
   assert.deepEqual(parseSearch('2025', 'zh-CN', NOW), { conditions: [], words: ['2025'] });
-  for (const lang of ['en', 'zh-CN', 'ja', 'ko', 'es']) for (const id of ['on:2026-05', 'on:2025', 'square', 'mid', 'made', 'used'] as const) assert.deepEqual(told(conditionWord(id, lang), lang), [id], `${lang} ${id}`);
+  for (const lang of ['en', 'zh-CN']) for (const id of ['on:2026-05', 'on:2025', 'square', 'mid', 'made', 'used'] as const) assert.deepEqual(told(conditionWord(id, lang), lang), [id], `${lang} ${id}`);
 });
 
 test('any of one group will do, of different groups all are asked', () => {

@@ -18,7 +18,7 @@ import { Media } from './Media';
 import { SmallChat, SmallStudio } from './Small';
 import css from './first.module.css';
 
-const PAGES: Readonly<Record<Language, string>> = { en: '', 'zh-CN': 'zh/', ja: 'ja/', ko: 'ko/', es: 'es/' };
+const PAGES: Readonly<Record<Language, string>> = { en: '', 'zh-CN': 'zh/',   };
 function Agree() {
   const t = useT();
   const at = `https://openfilm.dev/${PAGES[useLanguage()]}`;

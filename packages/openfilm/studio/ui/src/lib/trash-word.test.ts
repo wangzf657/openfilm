@@ -14,7 +14,7 @@ async function dictionaryOn(platform: string, file: string, name: string) {
 
 test('OpenFilm’s recycle bin, where a deleted project goes, has one name on every system', async () => {
   for (const platform of ['Win32', 'MacIntel', 'Linux x86_64']) {
-    for (const [file, name, bin] of [['en.ts', 'en', 'the Recycle Bin'], ['zh-CN.ts', 'zhCN', '回收站'], ['ja.ts', 'ja', 'ごみ箱'], ['es.ts', 'es', 'la Papelera de reciclaje']]) {
+    for (const [file, name, bin] of [['en.ts', 'en', 'the Recycle Bin'], ['zh-CN.ts', 'zhCN', '回收站']]) {
       const words = await dictionaryOn(platform, file, name);
       assert.ok(words.confirm.deleteDesc.includes(bin), `${platform}, ${file}: a project deleted`);
       assert.ok(words.projects.deleteFolderHint.includes(bin), `${platform}, ${file}: a folder of projects deleted`);
@@ -29,7 +29,6 @@ test('a deleted file, picture or canvas goes to the system’s own trash, named 
   assert.match((await words('Linux x86_64', 'en.ts', 'en')).canvas.boards.removed, /the trash/);
   assert.match((await words('MacIntel', 'zh-CN.ts', 'zhCN')).media.deleteManyConfirm, /废纸篓/);
   assert.match((await words('Win32', 'zh-CN.ts', 'zhCN')).media.deleteManyConfirm, /回收站/);
-  assert.match((await words('MacIntel', 'es.ts', 'es')).assets.deleteConfirm, /la Papelera/);
 });
 
 test('a desktop chat deleted goes to the system\'s own trash, and its words name it as that system does', async () => {

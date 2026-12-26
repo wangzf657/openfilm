@@ -18,13 +18,9 @@
     "audit:public": "node scripts/audit-public.mjs",
     "check:pack": "node scripts/check-pack.mjs",
     "check:local": "node --test scripts/*.test.mjs && pnpm typecheck && pnpm test && pnpm audit:public && gitleaks git --log-opts=HEAD --config .gitleaks.toml --redact --no-banner . && pnpm check:pack",
-    "pr": "node scripts/pr.mjs",
-    "changeset": "changeset"
+    "pr": "node scripts/pr.mjs"
   },
-  "devDependencies": {
-    "@changesets/changelog-github": "0.5.2",
-    "@changesets/cli": "2.31.1"
-  },
+  "devDependencies": {},
   "pnpm": {
     "overrides": {
       "zod@>=4 <4.6.6": "^4.6.6",
@@ -38,9 +34,6 @@
       "semver@>=5 <5.7.3": "^5.7.3",
       "semver@>=6 <6.3.2": "^6.3.2",
       "semver@>=7 <7.8.6": "^7.8.6"
-    },
-    "patchedDependencies": {
-      "app-builder-lib@26.15.3": "patches/app-builder-lib@26.15.3.patch"
     },
     "packageExtensions": {
       "app-builder-lib": {

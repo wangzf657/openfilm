@@ -38,10 +38,10 @@ export function counted(things: readonly Thing[], t: T, lang: Language): string 
   const of = new Map<Sort, number>();
   for (const thing of things) { const sort = sortOf(thing); of.set(sort, (of.get(sort) ?? 0) + 1); }
   const said = [...of].map(([sort, n]) => fillIn(t(`libraryPage.${n === 1 ? 'one' : 'many'}_${sort}`), { n }));
-  return lang === 'zh-CN' ? said.join('、') : lang === 'ja' ? said.join('、') : said.join(', ');
+  return lang === 'zh-CN' ? said.join('、') : said.join(', ');
 }
 /** Several said one after another, as the language joins them. */
-export const listed = (words: readonly string[], lang: Language): string => words.join(lang === 'zh-CN' || lang === 'ja' ? '、' : ', ');
+export const listed = (words: readonly string[], lang: Language): string => words.join(lang === 'zh-CN' ? '、' : ', ');
 
 /** What a thing feels like or is for, in the words its page is parted by. */
 export const feelOf = (item: LibraryItem, lang: Language): string[] => partsOf(item).map((part) => nameIn(part.name, lang));

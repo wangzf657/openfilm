@@ -55,10 +55,10 @@ test('stickers drawn for films stand first where there is a row of them, and aft
 
 test('every part has a name in every language, and a word of its own among its kind', () => {
   for (const parts of Object.values(PARTS)) {
-    for (const one of parts) { assert.equal(one.name.length, 5); assert.ok(one.name.every((name) => name.trim())); }
-    for (const at of [0, 1, 2, 3, 4]) assert.equal(new Set(parts.map((one) => one.name[at])).size, parts.length);
+    for (const one of parts) { assert.equal(one.name.length, 2); assert.ok(one.name.every((name) => name.trim())); }
+    for (const at of [0, 1]) assert.equal(new Set(parts.map((one) => one.name[at])).size, parts.length);
   }
-  assert.equal(nameIn(PARTS.music[0]!.name, 'ko'), '따뜻한');
+  assert.equal(nameIn(PARTS.music[0]!.name, 'zh-CN'), '温暖');
   assert.match(partWords(item('a', 'music', ['tense'])), /悬疑/);
 });
 
