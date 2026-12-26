@@ -8,7 +8,9 @@
  *
  * What a browser cannot do is answered the way Studio already expects (its own fallbacks take over):
  * `capture` → null (a reference goes without a picture), `pickFolder` → null and `pickFiles` → [] (Studio's
- * file-input upload), `pathForFile` → '' (its bytes are uploaded instead).
+ * file-input upload), `pathForFile` → '' (its bytes are uploaded instead). Nor are there tabs: a project
+ * asked for from another page (the home page's, the sidebar's) opens in this page, by its address, which is
+ * what Studio does wherever there are no tabs.
  */
 import type { HostAgent, HostConversationEdit, HostConversationList, HostProjectConversations } from 'openfilm/studio-ui/lib/host.ts';
 import { createLineSplitter, parseEvent, toShellEvent } from './bridge-web-protocol.mjs';
@@ -258,9 +260,14 @@ const native = {
       for (const id of projectIds) out[id] = await native.conversations.list(id);
       return out;
     },
-    /* one page: opening a conversation switches this page's chat, as the app would another tab's */
+    /* one page: opening a conversation switches this page's chat, as the app would another tab's. Another project's
+       (or none, from the home page): its page is gone to first, as the app opens its tab, and the conversation is
+       picked once that page is there to hear it */
     open: async (projectId: string, sessionId: string | null, message?: unknown) => {
-      conversationSelect.set({ projectId, sessionId, ...(message ? { message } : {}) });
+      const request = { projectId, sessionId, ...(message ? { message } : {}) };
+      if (atProject(projectId)) { conversationSelect.set(request); return true; }
+      go(`/projects/${encodeURIComponent(projectId)}`);
+      untilShown(projectId).then(() => conversationSelect.set(request));
       return true;
     },
     switching: () => {},
@@ -277,11 +284,16 @@ const native = {
     onSelect: (listener: Listener<{ projectId: string; sessionId: string | null; message?: unknown }>): Stop => conversationSelect.on(listener),
   },
   repositoryProxy: undefined,
+  /* no tabs in a plain browser: a project is opened and shown by going to its page in this one, and so is whatever
+     the app would have opened in a tab (`openfilm open`, Studio's own "go somewhere" with tabs: lib/navigate) */
   tabs: {
     list: async () => ({ self: null, tabs: [], offSidebar: [] }),
     onChange: (_listener: Listener<unknown>): Stop => () => {},
-    show: () => {}, close: () => {}, removeFromSidebar: () => {}, open: () => {}, move: () => {},
-    report: () => {}, openRequest: () => {}, onPick: (_listener: () => void): Stop => () => {},
+    show: (projectId: string) => go(`/projects/${encodeURIComponent(projectId)}`),
+    close: () => {}, removeFromSidebar: () => {},
+    open: (projectId: string) => go(`/projects/${encodeURIComponent(projectId)}`),
+    move: () => {}, report: () => {},
+    openRequest: (to: string) => go(to), onPick: (_listener: () => void): Stop => () => {},
   },
   localAgents: {
     list: async () => [{
@@ -441,6 +453,31 @@ async function download(path: string) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+/** Gone to an address of the app's in this page, the way Studio goes without tabs (its lib/navigate `go`): the
+    address is the state, so it is changed and the page told. This page's key stays in it. */
+function go(to: string) {
+  const at = new URL(to, location.origin);
+  const key = new URLSearchParams(location.search).get('key');
+  if (key) at.searchParams.set('key', key);
+  if (at.pathname !== location.pathname) history.pushState(null, '', at.pathname + at.search);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/** Whether this page shows that project. */
+function atProject(projectId: string): boolean {
+  return location.pathname === `/projects/${encodeURIComponent(projectId)}`;
+}
+
+/** Resolved when the project's page is laid out (`data-project-shown`, what Studio's own page change waits for). */
+function untilShown(projectId: string): Promise<void> {
+  const laid = `[data-project-shown="${CSS.escape(projectId)}"]`;
+  return new Promise((resolve) => {
+    const end = Date.now() + 30_000;
+    const tick = () => { if (document.querySelector(laid) || Date.now() > end) resolve(); else setTimeout(tick, 100); };
+    tick();
+  });
 }
 
 /** ArrayBuffer → base64, for the chat's pictures and attachments (fetch carries JSON only). */
