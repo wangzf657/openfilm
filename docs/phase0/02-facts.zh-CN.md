@@ -2,6 +2,8 @@
 
 总计划 1.2 节逐项回填。每项给结论与证据（文件:行号，对应上游 156f9320 加本次改动）。
 
+文中的 `proto.mjs` 是 Web 宿主在阶段 0 的雏形（只起 Studio），后来由 `apps/web-host/start.mjs`（Studio 加 Python 服务）取代并删除。
+
 ## 1. 外壳与聊天对宿主对象的全部调用点【实测】
 
 聊天端对 `openfilmDesktop`（`app.*`）的调用（`grep -rho "app\.[a-z][a-zA-Z]*("`，chat/src 共 24 个名字，全在 bridge.desktop.ts 的 openfilmDesktop 形状内）：`setAssetsOpen`(6)、`setChatOpen`(3)、`publishConversations`(2)、`onSelectConversation`(2)、`onEditConversation`(2)、`highlightInStudio`(2)、`draftRefsInStudio`(2)、`withPicture`、`switchingConversation`、`showInStudio`、`setComposerHeight`、`projectFiles`、`openConversation`、`onStudioHover`、`onStudioFailed`、`onStudioBrowser`、`onSelection`、`onRefer`、`onProject`、`onLanguage`、`onFfmpeg`、`onAssetsOverlay`、`onAssets`、`hello`、`completeInStudio`。

@@ -1,8 +1,8 @@
 /**
- * Reachability: from the edition's entries, which files of the kept directories does nothing import
- * (W0-1's check, phase-0 task 2's script; architecture notes §5). Parsed with the `typescript`
- * package — no multiline-import regexes. Output: the unreached whole files, one per line, and a
- * second list of files only their own tests reach (candidates, their tests die with them).
+ * Reachability: from the edition's entries, which files of the kept directories does nothing import.
+ * Parsed with the `typescript` package — no multiline-import regexes. Output: the unreached whole files, one per
+ * line, and a second list of files only their own tests reach (candidates, their tests die with them). A file
+ * loaded at run time by its path (a plugin's `ui` page, a worker) is not seen here: check before deleting.
  *
  *   node scripts/reach.mjs --roots packages/openfilm/src packages/openfilm/studio apps/desktop plugins/film plugins/cut
  *
@@ -138,7 +138,6 @@ function entries() {
     join(ROOT, 'apps/desktop/shell/main.tsx'),
     join(ROOT, 'apps/desktop/chat/src/mount.tsx'),
     join(ROOT, 'apps/web-host/start.mjs'),
-    join(ROOT, 'apps/web-host/proto.mjs'),
     join(ROOT, 'plugins/web-host/server.mjs'),
   ].filter((f) => existsSync(f));
   for (const [name, space] of workspaces) {
@@ -188,9 +187,6 @@ while (queue.length) {
   catch { continue; }
   for (const spec of specifiersOf(source, file)) {
     const target = resolveSpec(spec, file);
-    if (process.env.REACH_DEBUG && spec.startsWith('openfilm/kernel/') && !target) console.error('[debug] unresolved: ' + rel(file) + ' -> ' + spec);
-    if (process.env.REACH_DEBUG && target === undefined) console.error('[debug] undefined target: ' + rel(file) + ' -> ' + spec);
-    
     if (!target || reached.has(target)) continue;
     reached.add(target);
     (reachedBy.set(target, isTest(file) ? 'test' : 'code'), queue.push(target));

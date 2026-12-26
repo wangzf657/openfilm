@@ -109,12 +109,12 @@ test('the shim answers every openfilmNative member the desktop bridge calls', ()
   }
 });
 
-/* ── the C6 contract fixture (docs/phase1/c6-fixture.json): every event kind the desktop's shell
-   says to the page, the shim says too, same required fields (types per
+/* ── the contract fixture (bridge-web-protocol.fixture.json, beside this test): every event kind the desktop's
+   shell says to the page, the shim says too, same required fields (types per
    chat/src/lib/desktop-bridge.ts:100-108). Built from the desktop's source — no official installer
    to record offline (the A6 deviation) ── */
 test('the contract fixture holds: each desktop event kind, the shim says the same in the same situation', () => {
-  const fixture = JSON.parse(readFileSync(join(HERE, '..', '..', '..', 'docs', 'phase1', 'c6-fixture.json'), 'utf8'));
+  const fixture = JSON.parse(readFileSync(join(HERE, 'bridge-web-protocol.fixture.json'), 'utf8'));
   const kinds = new Set(fixture.situations.filter((s) => !s.absent).map((s) => s.kind.replace(/ \(.+\)$/, '')));
   for (const wanted of fixture.contract.kinds) {
     assert.ok(kinds.has(wanted) || fixture.situations.some((s) => s.absent && s.kind === wanted),
