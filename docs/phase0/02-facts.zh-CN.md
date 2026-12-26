@@ -78,12 +78,13 @@
 
 GLM（glm-5.3-flash，思考关闭）做片冒烟的行为链：`openfilm skill --list` → 读 media 技能 → 看项目结构 → 直接用 ffmpeg 剪出前 5 秒 1080p（exports/ 下，5.9 MB）→ ffprobe 自验。导出类任务它选了 ffmpeg 直剪（不走渲染链），合理。真浏览器对话（提示词在聊天框发出）同样闭环：执行命令、建文件、回复中文、页面零错误。
 
-## 17. 剩余待核实（不影响本阶段门槛，留给对应任务）
+## 17. 剩余待核实（B1 于 2026-12-26 回填两项，其余留对应任务）
 
-- `rust/preview` 的使用方清点（W0-6 删除时做）。
-- 数字人、放映工作台在普通浏览器里的运行（浏览器冒烟时顺带走查）。
-- 本地 Whisper 转写速度、openfilm.dev 可达性（需要联网下载模型，本阶段未触发）。
-- 上游测试基线的完整数字（01-test-*.txt，本阶段跑了针对性的子集）。
+- ~~`rust/preview` 的使用方清点~~【已核】只有桌面主进程（hevc-native.mjs、flavor.mjs、deep-links.mjs）与内核 scripts 的 build-native-preview.mjs、preview-probe.mjs；Studio 服务、外壳、聊天、插件零引用（scripts/reach.mjs 底账 docs/phase1/w0-reach.txt）。随 B7/B8 删。
+- ~~`packages/openfilm/scripts` 里除三个编译脚本外哪些还要~~【已核】保留清单与理由见架构说明 §6（build-grade.py、bundle-plugins、library-publish、library-vectors、plugin-boundary、发版与颜色基准脚本）；随 B8 删 build-native-preview.mjs、preview-probe.mjs。
+- 发布审计类三脚本（audit-public、check-pack、service-plugins）【已核】无 CI workflow 依赖；package.json 的 audit:public / check:pack 是发版用 npm scripts，保留。
+- 数字人、放映工作台在普通浏览器里的运行（A5 走查）。
+- 本地 Whisper 转写速度、openfilm.dev 可达性（需要联网下载模型，未触发）。
 
 ## 18. 上游测试套件在本机（Windows + Node 22）的失败归类【实测，2026-12-26】
 
