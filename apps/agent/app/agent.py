@@ -1,4 +1,4 @@
-"""One agent per project (docs/superpowers plans §3.4): deepagents' create_deep_agent with the
+"""One agent per project: deepagents' create_deep_agent with the
 custom sandbox executing commands in the project folder; questions go through ask_person's
 interrupt; the model is one generic endpoint (the MODEL, MODEL_BASE_URL, MODEL_KEY environment
 variables, an OpenAI-compatible API — W3-7).

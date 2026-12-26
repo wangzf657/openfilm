@@ -1,4 +1,4 @@
-/** Ported unchanged from apps/desktop/src/chat-store.mjs (upstream 156f9320): it reads and writes the same files, the same contracts; only the caller changed, from Electron IPC to the web-host plugin's HTTP routes (docs/superpowers plans, W2). */
+/** Ported unchanged from apps/desktop/src/chat-store.mjs (upstream 156f9320): it reads and writes the same files, the same contracts; only the caller changed, from Electron IPC to the web-host plugin's HTTP routes. */
 /**
  * The chat's record of a project, kept in the project's own folder, so it goes where the project goes and is there
  * whatever the window's address. Two parts, each its own folder (a project's export takes or leaves each one):

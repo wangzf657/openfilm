@@ -46,3 +46,19 @@ apps/desktop/bench/turn-log.tsx 3.5
 apps/desktop/bench/web-watch-main.mjs 3.5
 # the test of a command 3.4 removed (the session connector commands)
 apps/desktop/src/connector-command-e2e.test.mjs 3.4
+# the outer documents: one Chinese README stays; the pull-request script went with the contribution documents
+CONTRIBUTING.md 3.2
+SECURITY.md 3.2
+CODE_OF_CONDUCT.md 3.2
+TRADEMARK.md 3.2
+.github/pull_request_template.md 3.2
+.github/ISSUE_TEMPLATE/ 3.2
+.github/CODEOWNERS 3.2
+docs/buttons/ 3.2
+docs/logo-*.svg 3.2
+docs/openfilm.webp 3.2
+docs/openfilm-motion.webp 3.2
+scripts/pr.mjs 3.2
+scripts/pr.test.mjs 3.2
+# the Codex plugin marketplace entry (the skills it listed left with 3.4)
+.agents/ 3.4

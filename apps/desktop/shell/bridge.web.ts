@@ -4,7 +4,7 @@
  * with the app's IPC swapped for the same-origin host API (`/api/plugins/web-host/…`, served by the web-host plugin)
  * and for what a browser can do itself. Then the desktop bridge is imported, so every page behaviour — the chat's
  * column, the conversations, references in both directions — is the desktop's own code. The contract copied, the
- * transport replaced (docs/superpowers plans §3.2).
+ * transport replaced (docs/phase0/02-facts.zh-CN.md, item 1 lists the calls covered).
  *
  * What a browser cannot do is answered the way Studio already expects (its own fallbacks take over):
  * `capture` → null (a reference goes without a picture), `pickFolder` → null and `pickFiles` → [] (Studio's

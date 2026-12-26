@@ -104,7 +104,7 @@ async function checkChromium() {
     await browser.close();
   } catch (e) {
     if (/Executable doesn't exist|looks like Playwright/i.test(String(e?.message))) {
-      die(`渲染用的 Chromium 没装：node node_modules/playwright-core/cli.js install chromium-headless-shell（或跑一次 openfilm open 让它自己下）`);
+        die(`渲染用的 Chromium 没装：node e2e/node_modules/playwright-core/cli.js install chromium-headless-shell（或跑一次 openfilm open 让它自己下）`);
     }
     throw e;
   }

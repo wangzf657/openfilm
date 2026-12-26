@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * The web host's API: what the desktop app's main process does for the shell page, done over HTTP for a page in a
- * plain browser (docs/superpowers plans §3.3: conversations and drafts, attachments and reference pictures, agent
+ * plain browser (conversations and drafts, attachments and reference pictures, agent
  * turns). The routes sit on Studio's plugin-server extension: `/api/plugins/web-host/…`, same origin as the page, so
  * the key and origin checks are Studio's own.
  *

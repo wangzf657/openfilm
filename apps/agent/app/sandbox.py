@@ -1,5 +1,5 @@
 """Run commands in the project folder, read and write its files. Single user, this machine
-(docs/superpowers plans §3.4): only the paths are constrained to stay inside the project, and
+(one person, one machine): only the paths are constrained to stay inside the project, and
 a command gets only the environment variables it needs — so the model key never reaches one.
 """
 from __future__ import annotations

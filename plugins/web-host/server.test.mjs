@@ -3,7 +3,7 @@
  *
  * Studio loads the plugin's server.mjs in the plugin host (its own process, Studio's env minus the provider-key
  * names) — so the test sets AGENT_URL at a fake agent it runs here, and asserts what actually reaches that fake.
- * The routes mirror the desktop's IPC contract (docs/superpowers plans §3.3); /answer must carry the thread (A2 #1)
+ * The routes mirror the desktop's IPC contract; /answer must carry the thread (A2 #1)
  * and /download only gives out files inside a project (A2 #5).
  */
 import { test, before, after } from 'node:test';

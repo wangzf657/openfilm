@@ -1,4 +1,4 @@
-"""The 20-prompt evaluation (docs/superpowers phase-0 task 6, gate G2). Each prompt gets a clean
+"""The 20-prompt evaluation (docs/phase0/06-eval.zh-CN.md). Each prompt gets a clean
 copy of the demo project; the turn goes to the Python agent over the plugin route; the harness
 answers ask_person like the person would (continue). Success: the stream ends in done, the prompt's
 expected file is in the project, `openfilm film look` is green on it, and an openfilm command went

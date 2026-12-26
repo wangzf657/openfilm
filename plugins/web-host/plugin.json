@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "web-host",
-  "description": "OpenFilm 的 Web 宿主接口：浏览器里的外壳页面经它读写会话记录、草稿与附件，并把对话回合转给 Python 智能体服务。桌面主进程的替代（docs/superpowers 总计划 3.3）。",
+  "description": "OpenFilm 的 Web 宿主接口：浏览器里的外壳页面经它读写会话记录、草稿与附件，并把对话回合转给 Python 智能体服务。桌面主进程的替代。",
   "author": {
     "name": "OpenFilm",
     "url": "https://openfilm.dev"

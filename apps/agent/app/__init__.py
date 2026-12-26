@@ -1,1 +1,1 @@
-"""OpenFilm's Python agent service (docs/superpowers plans §3.4)."""
+"""OpenFilm's Python agent service (the web edition's): one agent per project, served over HTTP by main.py."""

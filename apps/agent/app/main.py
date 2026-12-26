@@ -1,6 +1,6 @@
 """The turn service: POST /turns streams events (NDJSON); /answer resumes an interrupted turn;
-/cancel marks a thread stopped; /healthz probes. The events are plain JSON lines (docs/superpowers
-plans W3-4), which the shell shim (apps/desktop/shell/bridge.web.ts) turns into the ACP session
+/cancel marks a thread stopped; /healthz probes. The events are plain JSON lines (docs/phase0/02-facts.zh-CN.md, item 8),
+which the shell shim (apps/desktop/shell/bridge.web.ts) turns into the ACP session
 updates the chat reads: text/thinking/tool_call/tool_result/question/done/error.
 """
 from __future__ import annotations

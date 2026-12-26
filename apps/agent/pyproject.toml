@@ -1,7 +1,7 @@
 [project]
 name = "openfilm-agent"
 version = "0.0.1"
-description = "OpenFilm's Python agent service (deepagents): it makes films by running the openfilm commands in the project folder (docs/superpowers plans §3.4)"
+description = "OpenFilm's Python agent service (deepagents): it makes films by running the openfilm commands in the project folder"
 requires-python = ">=3.11"
 dependencies = [
   "deepagents==0.7.56",

@@ -21,7 +21,7 @@ test('a file is under a pattern read from the folder it belongs to, not from ano
   assert.equal(under(all[0], 'apps/web-host/lib/skills.test.mjs'), true);
   assert.equal(under(all[0], 'apps/web-host/lib/nested/x.test.mjs'), false);
   assert.equal(under(all[0], 'apps/desktop/lib/skills.test.mjs'), false);
-  assert.deepEqual(uncovered(['apps/web-host/lib/skills.test.mjs', 'scripts/pr.test.mjs', 'plugins/film/lib/a.test.mjs'], all), ['plugins/film/lib/a.test.mjs']);
+  assert.deepEqual(uncovered(['apps/web-host/lib/skills.test.mjs', 'scripts/removed-check.test.mjs', 'plugins/film/lib/a.test.mjs'], all), ['plugins/film/lib/a.test.mjs']);
 });
 
 test('the tree: every test file is under a test command, or in a folder said to run another way — and each such folder still has one', () => {

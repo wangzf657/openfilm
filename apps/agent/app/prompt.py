@@ -1,5 +1,5 @@
 """The system prompt: the same one the desktop's own agent gets (openfilm/system-prompt's app
-version), with a note about running server-side (docs/superpowers plans §3.4, W3-2).
+version), with a note about running server-side.
 """
 from __future__ import annotations
 
