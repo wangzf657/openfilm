@@ -7,8 +7,9 @@
  * transport replaced (docs/phase0/02-facts.zh-CN.md, item 1 lists the calls covered).
  *
  * What a browser cannot do is answered the way Studio already expects (its own fallbacks take over):
- * `capture` → null (a reference goes without a picture), `pickFolder` → null and `pickFiles` → [] (Studio's
- * file-input upload), `pathForFile` → '' (its bytes are uploaded instead). Nor are there tabs: a project
+ * `capture` → null (a reference goes without a picture), `pickFiles` → 'no-dialog' (Studio's own "none here": its
+ * imports open the page's file picker instead), `pickFolder` → null (a cancelled pick: no folder of a computer
+ * can be named from a page), `pathForFile` → '' (its bytes are uploaded instead). Nor are there tabs: a project
  * asked for from another page (the home page's, the sidebar's) opens in this page, by its address, which is
  * what Studio does wherever there are no tabs.
  */
@@ -234,8 +235,10 @@ const native = {
      only gives files of Studio's own projects — anything else it refuses, and the click does nothing, as a
      reveal that found nothing would */
   revealPath: (path: string) => download(path),
-  pickFolder: async () => null, // Studio falls back to its own picker (ui/src/lib/saved.ts)
-  pickFiles: async () => [],
+  pickFolder: async () => null, // a folder of this computer cannot be named from a page: as a pick cancelled
+  /* 'no-dialog' is what Studio's server answers where it has no picker, and the page's code takes over from
+     there: the media pane's import and the library's open the page's file picker, and the bytes are uploaded */
+  pickFiles: async () => 'no-dialog',
   capture: async () => null, // a reference goes without a picture: no screenshot of a browser page
   /* no `social` and no `connectors` members: the desktop bridge then builds a host without them
      (the same spread it uses for `library`), and Studio hides the creator and connector entries

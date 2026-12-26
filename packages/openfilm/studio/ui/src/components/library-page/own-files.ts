@@ -271,10 +271,25 @@ async function bringIn(folders: { paths: readonly string[]; into: string }, file
   if (linked.length || kept.length) firstTime.did('put');
   return { linked, kept };
 }
+/** Files chosen in the page's own picker, where there is no dialog of the computer's: none when the person stepped away. */
+function pickedThroughThePage(): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.multiple = true;
+    input.onchange = () => resolve([...(input.files ?? [])]);
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
 /** Files of this computer, or a folder pointed at where it is kept, chosen in the system's dialog. Answers where they are. */
 export async function chooseFiles(folder: boolean, into: string): Promise<readonly string[]> {
   const paths = await pickFromComputer(t(folder ? 'libraryPage.pickFolder' : 'libraryPage.pickFiles'), folder).catch(() => []);
-  if (paths === 'no-dialog') { sayError(t('media.noDialog')); return []; }
+  if (paths === 'no-dialog') {
+    /* where there is no dialog of the computer's (a browser's page) the files come through the page, as a drop does */
+    if (folder) { sayError(t('media.noDialog')); return []; }
+    return dropIn(await pickedThroughThePage(), [], into);
+  }
   const { linked, kept } = folder ? await bringIn({ paths, into: SAVED }, { names: [], bring: async () => [] })
     : await bringIn({ paths: [], into: SAVED }, { names: paths.map(nameIn), bring: (miss) => savedActions.bring(paths, into, 'auto', miss) });
   return [...linked, ...kept];
