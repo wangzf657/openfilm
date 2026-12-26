@@ -18,7 +18,7 @@
  */
 import { execFile } from 'node:child_process';
 import { createReadStream, statSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { studioHomeDir } from 'openfilm/kernel/locations';
 import { HttpError, listProjects, moveToTrash, readJson, sharedHome } from 'openfilm/plugin-server';
@@ -219,24 +219,32 @@ export default (studio) => {
       return { ok: Boolean(said?.ok) };
     },
 
-    /* ── taking a file away (the desktop's revealPath, replaced by a download to the browser) ── */
+    /* ── taking a file away (the desktop's revealPath, replaced by a download to the browser). Only a
+       file of a project Studio really has, named project id + relative path (A2 #5: a bare path would
+       hand out anything this user can read) ── */
     'GET /download': async ({ res, url }) => {
-      const path = url.searchParams.get('path') ?? '';
-      const where = statTarget(path);
-      if (!where) throw new HttpError(404, 'no such file');
+      const project = await studio.project(url.searchParams.get('project') ?? '');
+      const wanted = downloadTarget(project.path, url.searchParams.get('path') ?? '');
+      if (!wanted) throw new HttpError(403, 'the path must stay inside the project');
+      let stat;
+      try { stat = statSync(wanted); } catch { throw new HttpError(404, 'no such file in the project'); }
+      if (!stat.isFile()) throw new HttpError(404, 'not a file');
       res.writeHead(200, {
         'content-type': 'application/octet-stream',
-        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(where.name)}`,
+        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(wanted))}`,
       });
-      createReadStream(where.path).pipe(res);
+      createReadStream(wanted).pipe(res);
       return undefined;
     },
   };
-
-  /** What download may give: a file that really is one (the path check narrows to projects and home with W2-6). */
-  function statTarget(path) {
-    if (typeof path !== 'string' || !path) return null;
-    try { if (!statSync(path).isFile()) return null; } catch { return null; }
-    return { path: resolve(path), name: basename(path) };
-  }
 };
+
+/** The real file a download may give: project folder + the relative path, and the resolve must stay
+    inside the project (a `..` or an absolute path is refused, not followed). */
+function downloadTarget(projectPath, rel) {
+  if (typeof rel !== 'string' || !rel) return null;
+  const root = resolve(projectPath);
+  const wanted = resolve(root, rel);
+  if (wanted !== root && !wanted.startsWith(root + sep)) return null;
+  return wanted;
+}

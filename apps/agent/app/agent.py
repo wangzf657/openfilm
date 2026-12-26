@@ -19,9 +19,10 @@ from .sandbox import WorkspaceSandbox
 THINKING_OFF_ENDPOINTS = ("open.bigmodel.cn",)
 
 
-def build(project: str, *, session: str | None = None, checkpointer=None):
+def build(project: str, *, session: str | None = None, checkpointer=None, backend=None):
     """project: the project folder's absolute path. session: the turn's OPENFILM_SESSION (what the
-    command line writes its turn journal with)."""
+    command line writes its turn journal with). backend: an existing WorkspaceSandbox, when the
+    caller made one (the turn service keeps it to stop a cancelled turn's commands)."""
 
     @tool("ask_person")
     def ask_person(question: str) -> str:
@@ -43,7 +44,7 @@ def build(project: str, *, session: str | None = None, checkpointer=None):
     return create_deep_agent(
         model=model,
         system_prompt=system_prompt(),
-        backend=WorkspaceSandbox(project, extra_env=extra),
+        backend=backend if backend is not None else WorkspaceSandbox(project, extra_env=extra),
         tools=[ask_person],
         interrupt_on={"ask_person": True},
         checkpointer=checkpointer,

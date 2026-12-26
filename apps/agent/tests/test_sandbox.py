@@ -47,3 +47,27 @@ def test_the_openfilm_command_is_on_the_command_path(tmp_path):
     done = WorkspaceSandbox(str(tmp_path)).execute("openfilm --version")
     assert done.exit_code == 0, done.output
     assert done.output.strip() != ""
+
+
+def test_a_pipe_keeps_the_failing_exit_code(tmp_path):
+    # A2 #4: `false | true` used to come out as exit 0 (the pipe swallowed the failure).
+    done = WorkspaceSandbox(str(tmp_path)).execute("false | true")
+    assert done.exit_code != 0, done.output
+
+
+def test_stop_running_kills_the_command(tmp_path):
+    # A2 #3: a cancelled turn's command dies (the whole tree), it does not run to its end.
+    import threading
+    box = WorkspaceSandbox(str(tmp_path), timeout=120)
+    said = {}
+
+    def run():
+        said["done"] = box.execute("sleep 60")
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    threading.Event().wait(1.0)
+    box.stop_running()
+    worker.join(timeout=15)
+    assert not worker.is_alive()
+    assert said["done"].exit_code == 124, said["done"].output

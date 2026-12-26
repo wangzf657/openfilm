@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
+import threading
 from pathlib import Path
 
 from deepagents.backends.protocol import ExecuteResponse, FileDownloadResponse, FileUploadResponse
@@ -49,6 +51,9 @@ class WorkspaceSandbox(BaseSandbox):
         self.timeout = timeout
         self.max_output = max_output
         self.extra_env = extra_env or {}
+        self._running: set[subprocess.Popen] = set()
+        self._killed: set[int] = set()
+        self._lock = threading.Lock()
 
     @property
     def id(self) -> str:
@@ -83,16 +88,63 @@ class WorkspaceSandbox(BaseSandbox):
 
     def execute(self, command: str, *, timeout: int | None = None) -> ExecuteResponse:
         limit = timeout or self.timeout
+        shell = _shell()
+        # a pipe keeps only its last command's exit code unless the shell says otherwise (2026-12-26:
+        # ffmpeg's failure once surfaced as exit 0 through `2>&1 | tail`). cmd has no equivalent —
+        # the output says so instead.
+        bash = "bash" in shell[0].lower()
+        given = f"set -o pipefail\n{command}" if bash else command
         try:
-            done = subprocess.run(
-                _shell() + [command], cwd=self.root, env=self._environment(), text=True,
-                capture_output=True, timeout=limit, encoding="utf-8", errors="replace",
+            proc = subprocess.Popen(
+                shell + [given], cwd=self.root, env=self._environment(), text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace",
+                **({} if os.name == "nt" else {"start_new_session": True}),
             )
-        except subprocess.TimeoutExpired as expired:
-            tail = ((expired.stdout or "") + (expired.stderr or ""))[-self.max_output:]
-            return ExecuteResponse(output=f"(stopped after {limit}s)\n{tail}", exit_code=124, truncated=True)
-        out = (done.stdout or "") + (done.stderr or "")
-        return ExecuteResponse(output=out[-self.max_output:], exit_code=done.returncode, truncated=len(out) > self.max_output)
+        except OSError as error:
+            return ExecuteResponse(output=str(error), exit_code=127, truncated=False)
+        with self._lock:
+            self._running.add(proc)
+        note = ""
+        try:
+            out, _ = proc.communicate(timeout=limit)
+            code = proc.returncode
+            if proc.pid in self._killed:  # a cancelled turn: the tree is gone, the answer is "stopped"
+                code = 124
+                note = "(stopped)\n"
+        except subprocess.TimeoutExpired:
+            self._kill_tree(proc)
+            try:
+                out, _ = proc.communicate(timeout=10)
+            except (subprocess.TimeoutExpired, ValueError):
+                out = ""
+            code, note = 124, f"(stopped after {limit}s)\n"
+        finally:
+            with self._lock:
+                self._running.discard(proc)
+        text = note + (out or "")
+        if not bash and "|" in command:
+            text += "\n(cmd /c keeps only the last command's exit code in a pipe — pipefail is unavailable there)"
+        return ExecuteResponse(output=text[-self.max_output:], exit_code=code, truncated=len(text) > self.max_output)
+
+    def stop_running(self) -> None:
+        """Kill whatever this sandbox is running now (a cancelled turn): the whole tree."""
+        with self._lock:
+            running = list(self._running)
+        for proc in running:
+            self._killed.add(proc.pid)
+            self._kill_tree(proc)
+
+    def _kill_tree(self, proc: subprocess.Popen) -> None:
+        if proc.poll() is not None:
+            return
+        if os.name == "nt":
+            # a plain kill leaves node/ffmpeg children holding files (R14): the tree goes together
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True)
+        else:
+            try:
+                os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                proc.kill()
 
     def upload_files(self, files):
         said = []

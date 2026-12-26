@@ -11,6 +11,7 @@
  * file-input upload), `pathForFile` → '' (its bytes are uploaded instead).
  */
 import type { HostAgent, HostConversationEdit, HostConversationList, HostProjectConversations } from 'openfilm/studio-ui/lib/host.ts';
+import { createLineSplitter, parseEvent, toAcpUpdate } from './bridge-web-protocol.mjs';
 
 type Listener<T> = (value: T) => void;
 type Stop = () => void;
@@ -113,71 +114,57 @@ const rosterSignal = signal<readonly unknown[]>(roster);
 /* ── the agent sessions and their events (desktop: local-agents-ipc.mjs) ─────── */
 type AgentEvent = Record<string, unknown> & { key: string; kind: string };
 const agentEvents = new Set<Listener<AgentEvent>>();
-/** sessions opened here, by key: the thread the Python service resumes, the turn running, if any */
-const sessions = new Map<string, { thread: string; cwd: string; turn?: string }>();
-
-/**
- * The chat's one ACP `session/update` (the shell's words are ACP's: desktop-bridge.ts `LocalAgentEvent`), as the
- * Python service's plain events are written into it.
- */
-function toAcpUpdate(e: Record<string, unknown>): { sessionUpdate: string } & Record<string, unknown> | null {
-  switch (e.kind) {
-    case 'text': return { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: String(e.text ?? '') } };
-    case 'thinking': return { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: String(e.text ?? '') } };
-    case 'tool_call': return {
-      sessionUpdate: 'tool_call', toolCallId: String(e.id), title: String(e.title ?? e.id), kind: String(e.tool ?? 'execute'),
-      status: 'in_progress', ...(e.input != null ? { rawInput: e.input } : {}),
-    };
-    case 'tool_result': return {
-      sessionUpdate: 'tool_call_update', toolCallId: String(e.id),
-      status: e.status === 'failed' ? 'failed' : 'completed',
-      ...(e.output != null ? { content: [{ type: 'text', text: String(e.output) }], rawOutput: { content: [{ type: 'text', text: String(e.output) }] } } : {}),
-    };
-    case 'plan': return { sessionUpdate: 'plan', entries: Array.isArray(e.entries) ? e.entries : [] };
-    case 'notice': return { sessionUpdate: 'notice', message: String(e.text ?? '') };
-    default: return null;
-  }
-}
+/** sessions opened here, by key: the thread the Python service resumes, the turn running, if any;
+    `awaiting` when the turn stopped at a question (the answer continues it — no done until then) */
+const sessions = new Map<string, { thread: string; cwd: string; turn?: string; awaiting?: boolean }>();
 
 /** Reads the Python service's NDJSON event stream and tells it to the page as the shell's events. */
 async function pump(key: string, res: Response, turnId: string | null): Promise<{ ok: boolean; stopReason?: string; error?: string }> {
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = '';
   let failure: string | undefined;
+  let sawDone = false; // the service's own done: this stream's turn really finished (a suspend ends without one)
+  const lines = createLineSplitter((line: string) => {
+    const e = parseEvent(line) as Record<string, unknown> | null;
+    if (!e) return;
+    if (e.kind === 'done') { sawDone = true; return; }
+    if (e.kind === 'error') { failure = String(e.error ?? 'the agent failed'); return; }
+    if (e.kind === 'suspended') {
+      // the turn stopped at a question or a confirmation: the answer resumes it on the same session
+      // key, and the done comes only when that continuation ends (the desktop's process stays alive
+      // through a question — this is the same lifetime, over two HTTP streams)
+      const session = sessions.get(key);
+      if (session) session.awaiting = true;
+      return;
+    }
+    if (e.kind === 'exit') {
+      for (const listener of [...agentEvents]) listener({ key, kind: 'exit', code: e.code ?? 0, stderr: String(e.stderr ?? '') });
+      return;
+    }
+    if (e.kind === 'question' || e.kind === 'permission') {
+      for (const listener of [...agentEvents]) listener(e.kind === 'question'
+        ? { key, kind: 'question', requestId: String(e.requestId), message: String(e.message ?? ''), toolCallId: (e.toolCallId as string | null) ?? null, questions: e.questions ?? [] }
+        : { key, kind: 'permission', requestId: String(e.requestId), params: e.params ?? { options: [] } });
+      return;
+    }
+    const update = toAcpUpdate(e);
+    if (update) for (const listener of [...agentEvents]) listener({ key, kind: 'update', update });
+  });
   for (;;) {
     const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined as string | undefined }));
     if (done) break;
-    buffer += value;
-    let at;
-    while ((at = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, at).trim();
-      buffer = buffer.slice(at + 1);
-      if (!line) continue;
-      let e: Record<string, unknown>;
-      try { e = JSON.parse(line) as Record<string, unknown>; } catch { continue; }
-      if (e.kind === 'done' || e.kind === 'error') {
-        if (e.kind === 'error') failure = String(e.error ?? 'the agent failed');
-        continue;
-      }
-      if (e.kind === 'exit') {
-        for (const listener of [...agentEvents]) listener({ key, kind: 'exit', code: e.code ?? 0, stderr: String(e.stderr ?? '') });
-        continue;
-      }
-      if (e.kind === 'question' || e.kind === 'permission') {
-        for (const listener of [...agentEvents]) listener(e.kind === 'question'
-          ? { key, kind: 'question', requestId: String(e.requestId), message: String(e.message ?? ''), toolCallId: (e.toolCallId as string | null) ?? null, questions: e.questions ?? [] }
-          : { key, kind: 'permission', requestId: String(e.requestId), params: e.params ?? { options: [] } });
-        continue;
-      }
-      const update = toAcpUpdate(e);
-      if (update) for (const listener of [...agentEvents]) listener({ key, kind: 'update', update });
-    }
+    if (value) lines.push(value);
   }
-  const stopped = failure !== undefined;
-  for (const listener of [...agentEvents]) listener(stopped
-    ? { key, kind: 'done', turnId: turnId ?? '', ok: false, error: failure }
-    : { key, kind: 'done', turnId: turnId ?? '', ok: true, stopReason: 'end_turn' });
-  return stopped ? { ok: false, error: failure } : { ok: true, stopReason: 'end_turn' };
+  const session = sessions.get(key);
+  if (failure !== undefined) {
+    if (session) session.awaiting = undefined;
+    for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: turnId ?? '', ok: false, error: failure });
+    return { ok: false, error: failure };
+  }
+  /* suspended (this stream stopped at a question): no done — the answer's stream ends the turn */
+  if (session?.awaiting && !sawDone) return { ok: true as const, stopReason: 'end_turn' };
+  if (session) session.awaiting = undefined;
+  for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: turnId ?? '', ok: true, stopReason: 'end_turn' });
+  return { ok: true, stopReason: 'end_turn' };
 }
 
 /** One turn to the agent, through the host. `text` may be '' when an answer resumes a question. */
@@ -193,6 +180,33 @@ async function turn(key: string, text: string, images?: Array<{ data: string; mi
     const error = said2.error ?? `the agent service answered ${said.status}`;
     for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
     return { ok: false as const, error };
+  }
+  return pump(key, said, session.turn ?? null);
+}
+
+/** An interrupted turn ends without a done (the answer continues it); leaving or stopping it must
+    still resolve the run waiting on it, as the desktop's stop does. */
+function releaseAwaiting(key: string, stopReason: string) {
+  const session = sessions.get(key);
+  if (!session?.awaiting) return;
+  session.awaiting = undefined;
+  for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: true, stopReason });
+}
+
+/** An answer (or a command confirmation) to the interrupted turn: the service resumes it. The page's
+    turn marker does not move — the resumed stream's events carry the same session key. */
+async function answer(key: string, rest: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
+  const session = sessions.get(key);
+  if (!session) return { ok: false, error: 'no session' };
+  const said = await fetch(`${API}/answer`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ thread: session.thread, ...rest }),
+  }).catch((e) => e);
+  if (!(said instanceof Response) || !said.ok) {
+    const detail = said instanceof Response ? await said.json().catch(() => ({})) as { error?: string } : {};
+    const error = detail.error ?? (said instanceof Response ? `the agent service answered ${said.status}` : String(said?.message ?? 'the answer did not go out'));
+    for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
+    return { ok: false, error };
   }
   return pump(key, said, session.turn ?? null);
 }
@@ -294,7 +308,8 @@ const native = {
       const thread = resume ?? crypto.randomUUID();
       sessions.set(key, { thread, cwd });
       return { ok: true as const, key, info: {
-        sessionId: thread, resumed: Boolean(resume), steering: true, agentInfo: { name: 'Agent' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
+        sessionId: thread, resumed: Boolean(resume), steering: false, /* A2: the Python service takes no mid-turn steering; messages sent while it works wait for the turn's end */
+        agentInfo: { name: 'Agent' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
       } };
     },
     prompt: async (key: string, text: string, meta?: { turnId?: string }, images?: Array<{ data: string; mimeType: string }>) => {
@@ -304,23 +319,21 @@ const native = {
     },
     running: async () => [],
     ack: async () => ({ ok: true }),
-    steer: async (key: string, text: string) => ({ ok: true, outcome: await turn(key, text) ? 'sent' : 'failed' }),
     adopt: async () => ({ ok: true }),
     cancel: async (key: string) => {
       const session = sessions.get(key);
-      if (session) void call('/cancel', { thread: session.thread }).catch(() => {});
+      if (session) {
+        void call('/cancel', { thread: session.thread }).catch(() => {});
+        releaseAwaiting(key, 'cancelled');
+      }
       return { ok: true };
     },
     setOption: async () => ({ ok: false, error: 'the web edition has no session options yet' }),
-    answerPermission: async (_key: string, requestId: string, optionId: string | null) => {
-      await call('/answer', { requestId, permission: optionId }).catch(() => {});
-      return { ok: true };
-    },
-    answerQuestion: async (_key: string, requestId: string, answers: Record<string, unknown> | null) => {
-      await call('/answer', { requestId, answers }).catch(() => {});
-      return { ok: true };
-    },
-    close: async (key: string) => { sessions.delete(key); return { ok: true }; },
+    /* the answers name their thread: the service keeps the interrupted turn under it and resumes (A2 #1 —
+       without it /answer answered 422 and the failure was swallowed) */
+    answerPermission: async (key: string, requestId: string, optionId: string | null) => answer(key, { requestId, permission: optionId }),
+    answerQuestion: async (key: string, requestId: string, answers: Record<string, unknown> | null) => answer(key, { requestId, answers }),
+    close: async (key: string) => { releaseAwaiting(key, 'cancelled'); sessions.delete(key); return { ok: true }; },
     onEvent: (cb: (e: AgentEvent) => void): Stop => { agentEvents.add(cb); return () => { agentEvents.delete(cb); }; },
   },
   chat: {

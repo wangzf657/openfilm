@@ -19,6 +19,7 @@ from langgraph.types import Command
 from pydantic import BaseModel
 
 from .agent import build
+from .sandbox import WorkspaceSandbox
 
 app = FastAPI()
 checkpointer = InMemorySaver()
@@ -80,10 +81,11 @@ async def turns(body: Turn, request: Request) -> StreamingResponse:
         raise HTTPException(400, "project and thread are required")
     session = uuid.uuid4().hex[:12]
     cancel = asyncio.Event()
-    THREADS[body.thread] = {"project": body.project, "cancel": cancel}
-    agent = build(body.project, session=session, checkpointer=checkpointer)
+    sandbox = WorkspaceSandbox(body.project, extra_env={"OPENFILM_SESSION": session} if session else None)
+    THREADS[body.thread] = {"project": body.project, "cancel": cancel, "sandbox": sandbox}
+    agent = build(body.project, session=session, checkpointer=checkpointer, backend=sandbox)
     config = {"configurable": {"thread_id": body.thread}}
-    return StreamingResponse(events(agent, config, _user_message(body.text, body.images), cancel),
+    return StreamingResponse(events(agent, config, _user_message(body.text, body.images), cancel, body.thread),
                              media_type="application/x-ndjson")
 
 
@@ -95,16 +97,20 @@ async def answer(body: Answer, request: Request) -> StreamingResponse:
         raise HTTPException(404, "no such thread")
     agent = build(known["project"], checkpointer=checkpointer)
     config = {"configurable": {"thread_id": body.thread}}
-    return StreamingResponse(events(agent, config, Command(resume=_resume_value(body)), known["cancel"]),
+    return StreamingResponse(events(agent, config, Command(resume=_resume_value(body)), known["cancel"], body.thread),
                              media_type="application/x-ndjson")
 
 
 @app.post("/cancel")
 async def cancel(body: dict, request: Request) -> dict:
     _check(request)
-    known = THREADS.get(str(body.get("thread", "")))
+    known = THREADS.pop(str(body.get("thread", "")), None)
     if known:
         known["cancel"].set()
+        # a command in flight dies too (A2 #3): only watching the flag left node/ffmpeg children running
+        sandbox = known.get("sandbox")
+        if sandbox:
+            await asyncio.to_thread(sandbox.stop_running)
     return {"ok": True}
 
 
@@ -117,8 +123,9 @@ def _line(event: dict) -> str:
     return json.dumps(event, ensure_ascii=False) + "\n"
 
 
-async def events(agent, config, payload, cancel: asyncio.Event) -> AsyncIterator[str]:
+async def events(agent, config, payload, cancel: asyncio.Event, thread: str = "") -> AsyncIterator[str]:
     """LangGraph's stream translated into events: text/thinking/tool_call/tool_result/question, done last."""
+    interrupted = False
     try:
         # the graph's input is {"messages": [...]}; a resume (Command) goes as it is
         given = payload if isinstance(payload, Command) else {"messages": [payload]}
@@ -133,14 +140,23 @@ async def events(agent, config, payload, cancel: asyncio.Event) -> AsyncIterator
                     yield line
             elif isinstance(chunk, dict):
                 if "__interrupt__" in chunk:
+                    interrupted = True
                     for asked in chunk["__interrupt__"]:
                         yield _line(_question_event(asked))
                 else:
                     for line in _from_updates(chunk):
                         yield line
-        yield _line({"kind": "done", "ok": True})
+        if interrupted:
+            # the graph stopped at ask_person (or a confirmation): the turn is not over — the answer comes
+            # on /answer and continues this same stream of events. No done: the page keeps the turn open.
+            # The thread stays registered: the next answer needs it (it goes only on done/error/cancel).
+            yield _line({"kind": "suspended"})
+        else:
+            yield _line({"kind": "done", "ok": True})
+            THREADS.pop(thread, None)
     except Exception as error:  # a turn's failure is one error event, not a dropped connection
         yield _line({"kind": "error", "error": f"{type(error).__name__}: {error}"})
+        THREADS.pop(thread, None)
 
 
 def _from_message(message) -> list[str]:
