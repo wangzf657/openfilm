@@ -174,3 +174,15 @@ test('/download refuses paths that leave the project, and folders (A2 #5)', asyn
   const missing = await api(`/download?project=${encodeURIComponent(project.id)}&path=${encodeURIComponent('no-such.mp4')}`);
   assert.equal(missing.status, 404, `a missing file answered ${missing.status}`);
 });
+
+test('GET /context gives the whole <openfilm_context> of the project (A3)', async () => {
+  const said = await apiJson(`/context?project=${encodeURIComponent(project.id)}`);
+  assert.match(said.text, /<openfilm_context>/);
+  assert.ok(said.text.includes(project.path), 'the project folder is named');
+  assert.equal(said.whole, true);
+});
+
+test('/turns rides the context along to the agent service (A3)', async () => {
+  await api('/turns', { method: 'POST', body: { project: project.path, thread: 'th-ctx', text: 'hi' } });
+  assert.ok(agentSaw.at(-1).body.context?.includes('<openfilm_context>'), 'the context is on the forwarded body');
+});

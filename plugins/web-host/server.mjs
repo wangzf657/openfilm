@@ -18,7 +18,9 @@
  */
 import { execFile } from 'node:child_process';
 import { createReadStream, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, join, resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { studioHomeDir } from 'openfilm/kernel/locations';
 import { HttpError, listProjects, moveToTrash, readJson, sharedHome } from 'openfilm/plugin-server';
@@ -29,8 +31,33 @@ import {
   saveAttachment, saveRefImage, saveRunningTurn, saveTurn, unsavedTurns,
 } from '@openfilm/web-host/lib/chat-store.mjs';
 import { navigationSessions } from '@openfilm/web-host/lib/navigation-sessions.mjs';
+import { catalogueLib, contextFor, linkedMedia, whoIsKept, whoIsWorn } from '@openfilm/web-host/lib/agent-context.mjs';
+
+const require_ = createRequire(import.meta.url);
+/* by its file URL: import() takes no Windows path (`D:\...`) */
+const skillsLib = () => import(pathToFileURL(require_.resolve('openfilm/skills')).href);
 
 const run = promisify(execFile);
+
+/** What the Python agent is told of the project with a session's first message (the desktop's
+    agents.mjs contextNow, over HTTP; A3): the folder, the skills given in full, the person's skills
+    folder, their roles and brands, the linked media. Connectors stay empty in the web edition (no
+    MCP this round) and the project-instructions part is Pi-only. */
+async function contextNow(cwd) {
+  const { givenCatalogue, mySkillsDir } = await skillsLib();
+  const mine = mySkillsDir();
+  const home = sharedHome();
+  return {
+    cwd,
+    skills: await givenCatalogue({ project: cwd, mine, home }),
+    mine,
+    connectors: [],
+    instructions: [],
+    linked: linkedMedia(cwd),
+    roles: await whoIsKept(home).catch(() => []),
+    brands: await whoIsWorn(home).catch(() => []),
+  };
+}
 /** Where the drafts live: under Studio home (the desktop keeps them in its data folder; the same idea — the
     installation's, not a project's). */
 const DRAFTS_DIR = () => join(studioHomeDir() ?? sharedHome(), 'web-host', 'chat-drafts');
@@ -199,13 +226,25 @@ export default (studio) => {
       return { ok: true };
     },
 
-    /* ── a turn: forwarded to the Python agent service; its event stream (NDJSON) back to the page untouched ── */
+    /* ── the agent's context of the project (A3): what a session's first message carries ── */
+    'GET /context': async ({ url }) => {
+      const project = await studio.project(url.searchParams.get('project') ?? '');
+      const now = await contextNow(project.path);
+      return contextFor(null, now, await catalogueLib());
+    },
+
+    /* ── a turn: forwarded to the Python agent service; its event stream (NDJSON) back to the page
+       untouched. The context rides along every time and the service puts it in a thread's first
+       message only (it sees the checkpoint; the plugin cannot) ── */
     'POST /turns': async ({ req, res }) => {
       const asked = await body(req);
       const project = await projectFolder(asked.project);
+      let context;
+      try { context = contextFor(null, await contextNow(project.path), await catalogueLib()).text; } catch { context = undefined; }
       return forward('/turns', {
         project, thread: String(asked.thread ?? ''), text: String(asked.text ?? ''),
         ...(Array.isArray(asked.images) && asked.images.length ? { images: asked.images } : {}),
+        ...(context ? { context } : {}),
       }, res);
     },
     /* a question's answer and a command's confirmation (the service resumes the interrupted turn) */

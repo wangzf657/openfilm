@@ -35,6 +35,7 @@ class Turn(BaseModel):
     thread: str
     text: str
     images: list[dict[str, str]] | None = None
+    context: str | None = None  # the host's <openfilm_context>: into a thread's first message only
 
 
 class Answer(BaseModel):
@@ -50,8 +51,11 @@ def _check(request: Request) -> None:
         raise HTTPException(401, "wrong agent token")
 
 
-def _user_message(text: str, images: list[dict[str, str]] | None) -> dict:
-    """images: [{data: base64, mimeType}], after the text (the pictures of the message's references)."""
+def _user_message(text: str, images: list[dict[str, str]] | None, context: str | None = None) -> dict:
+    """images: [{data: base64, mimeType}], after the text (the pictures of the message's references).
+    The context rides in the same message, before the person's words, as the desktop does."""
+    if context:
+        text = context.strip() + "\n\n" + text
     if not images:
         return {"role": "user", "content": text}
     parts: list[dict] = [{"type": "text", "text": text}]
@@ -85,7 +89,12 @@ async def turns(body: Turn, request: Request) -> StreamingResponse:
     THREADS[body.thread] = {"project": body.project, "cancel": cancel, "sandbox": sandbox}
     agent = build(body.project, session=session, checkpointer=checkpointer, backend=sandbox)
     config = {"configurable": {"thread_id": body.thread}}
-    return StreamingResponse(events(agent, config, _user_message(body.text, body.images), cancel, body.thread),
+    # the context goes with a thread's first message only (the checkpoint tells; after a compaction
+    # would be again, but nothing compacts yet — a known difference, phase-1 plan A3)
+    known = await checkpointer.aget_tuple(config)
+    first = not (known and known.channel_values.get("messages"))
+    return StreamingResponse(events(agent, config, _user_message(body.text, body.images, body.context if first else None),
+                                    cancel, body.thread),
                              media_type="application/x-ndjson")
 
 
