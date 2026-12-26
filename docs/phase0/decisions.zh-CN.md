@@ -20,8 +20,8 @@
 | X12 | C7 命令确认规则**自拟**（总计划指定抄 `batch-confirm.mjs` 的表不存在） | 通读后证实该文件是社交上传确认对话框，无命令规则；桌面智能体的权限询问来自各家 CLI 自己（ACP）。规则表改为对齐 D4 边界自拟（出网/装包/机器改动三类，做片工具放行），表与流程在 `docs/phase1/c7-rules.zh-CN.md`，`interrupt`→`permission` 事件→`/answer` 续跑复用 A2 的机制 |
 | X13 | C10 本机配音插件免密钥、排在服务清单末位（order 123），`voice`/`tts` 两个动词照 `plugins/azure` 的收发形状 | 总计划 D15 定给阶段 1；Windows System.Speech 经 PowerShell 调用（脚本过 `-File`，正文走 UTF-8 文件，规避引号转义）；macOS/Linux 按计划留待以后；e2e 的免密钥集合（OPEN）加 `local-tts` |
 | X14 | C2 的四件搬运只搬了三件：`agent-logs.mjs`（470 行）**不搬**；MCP 插件的技能从列表里**留下不列**而不是标注 | `agent-logs` 是给终端 CLI（qwen/codebuddy/opencode）开请求日志用的，Web 版没有这些 CLI，搬过去是死代码——C2 的其余三项（agent-skills、skills 表面、log-file）照搬并用起来；"如实标注"在没有上游字段可承载时，做法是把用不了的技能不列出来（不可用就不显示为可用），测试锁定 blender/剪映等不在列表里；`previewFolder(null)` 如实回答 cancelled（浏览器没有本机文件夹可选） |
-| X16 | B6 的删除范围修正：`mcp-server.mjs`、`connector-cli.mjs`（及 bin 的 `openfilm mcp`/会话连接器命令）删；`connector-list.mjs`、`local-connector.mjs` **保留** | 实删时发现内核 `studio/server/server.mjs:115` 从 connector-list 读 `connectorId`，`plugins.mjs/skills.mjs` 从 local-connector 读 `localOf`（每个插件清单的 `local` 声明读取）——两者是**核心清单读取路径**，删了 Studio 起不来（实测：启动即 ERR_MODULE_NOT_FOUND）。W0-5 的本意是"给其他智能体用的服务端"，这两个文件如今只承担声明读取；`packageOf` 顺势抽成 `src/package-of.mjs`（plugin-check 改引，登记 web-patches）；desktop 的连接器设置入口照 C1 只藏不删，其运行时 dynamic import 到 B7 一并处理 |
 | X15 | C3 附件超限走**垫片内分片**（每片 8 MB 原始字节），引用图文案经查证**无需新增**，落盘位置按**项目相对路径**（修正计划的 `~/` 前提） | 计划说的 15 MB（`LOCAL_PUT_MAX_BYTES`）是桌面 chat 的旧单请求阈值，上游已无使用方；Web 版真正的约束是 Studio 路由 JSON 上限（`readJson` 默认 4 MB，插件路由 64 MB）。垫片把大附件切成 8 MB 分片、宿主暂存追加、末片落盘，任意大小可用（实测 20 秒 1080p = 21,242,238 B ≈ 20.3 MB，恰 3 片）；引用图：`capture → null` 后引用如实渲染为纯文字 pill，上游界面没有任何入口承诺过带图（quoteTitle 等文案只字未提），无需说明文案，留待上游将来加开关时再门控；附件与引用图与桌面一致落在**项目** `.openfilm/attachments/`、`.openfilm/refs/`（chat-store 原样搬运，A2 起即是），计划的 `~/.openfilm/…` 是前提笔误 |
+| X16 | B6 的删除范围修正：`mcp-server.mjs`、`connector-cli.mjs`（及 bin 的 `openfilm mcp`/会话连接器命令）删；`connector-list.mjs`、`local-connector.mjs` **保留** | 实删时发现内核 `studio/server/server.mjs:115` 从 connector-list 读 `connectorId`，`plugins.mjs/skills.mjs` 从 local-connector 读 `localOf`（每个插件清单的 `local` 声明读取）——两者是**核心清单读取路径**，删了 Studio 起不来（实测：启动即 ERR_MODULE_NOT_FOUND）。W0-5 的本意是"给其他智能体用的服务端"，这两个文件如今只承担声明读取；`packageOf` 顺势抽成 `src/package-of.mjs`（plugin-check 改引，登记 web-patches）；desktop 的连接器设置入口照 C1 只藏不删，其运行时 dynamic import 到 B7 一并处理 |
 
 ## 执行中修正过的事实（与总计划/阶段 0 计划初稿不同处）
 
@@ -31,3 +31,22 @@
 4. 插件的 server.mjs **必然**跑在插件宿主进程（programIn 规则），不是“声明了 program 才跑”；阶段 0 计划任务 5 的表述据此修正。
 5. 上游 e2e（app-mode）在页面加载前预置 `window.openfilmHost` 桩，bridge.desktop 需要保护性判断（web-patches W4）。
 6. `desktop/src/batch-confirm.mjs` **不是命令确认规则**（总计划与代码地图的标注错误）：它是社交平台批量上传的确认对话框；规则在各家智能体 CLI 内部。C7 的表据此自拟（见 X12）。
+
+## A10 自评（2026-12-26，阶段 1 收尾时逐条对过）
+
+- X1–X11 为阶段 0 所记，本轮未翻动；X2/X3/X4 经 C6 的契约夹具与垫片测试再次坐实（contract kinds 一致，
+  成员覆盖测试 4/4）。
+- X12（C7 规则自拟）：实测发现一条误拦——`ffprobe -show_entries format=…` 的 `format` 撞上"机器改动"的
+  format，已把该词从表里去掉并注明理由；评测 #8 的一条回合因此停在确认上，即第一手证据。其余规则
+  （出网/装包/机器改动）在 20 条评测与冒烟里无误拦记录。
+- X13（local-tts）：除计划内验证外，Settings 的服务列表还要求每个服务商有图形标记，已补 `provider-marks`
+  的图形（图标同源重画，测试随之）；评测 #15 的提示词（PowerShell System.Speech 配音）即该插件的
+  手工等价路径，两路都走通才算这个功能成立。
+- X14（agent-logs 不搬）：维持。C2 的技能表面在评测 #6–#10（字幕/文字类）回合中实际被读到（技能目录由
+  agent-context 供给），未见缺失。
+- X15（分片附件）：分片阈值 8 MB 与宿主暂存扫底在 server.test 15/15 里；真实 20 MB 素材的分片上传在
+  A5 走查里过一遍才关这项。
+- X16（B6 范围修正）：第一版删除 删掉 connector-list 后 Studio 启动即 `ERR_MODULE_NOT_FOUND`，回退并
+  保留两件读取方；`packageOf` 抽出后 plugin-check 40/40 过。此教训写明：删除前的 grep 要以**运行时
+  import 图**为准，注释与类型引用不算。
+- 未决（属阶段 2）：G3 双侧对照、G2 桌面 20 条基线（A6/A8 偏离已记）；A5 走查随本轮收尾补记。
