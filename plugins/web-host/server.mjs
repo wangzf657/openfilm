@@ -34,6 +34,7 @@ import {
 } from '@openfilm/web-host/lib/chat-store.mjs';
 import { navigationSessions } from '@openfilm/web-host/lib/navigation-sessions.mjs';
 import { catalogueLib, contextFor, linkedMedia, whoIsKept, whoIsWorn } from '@openfilm/web-host/lib/agent-context.mjs';
+import { createSkills } from '@openfilm/web-host/lib/skills.mjs';
 
 const require_ = createRequire(import.meta.url);
 /* by its file URL: import() takes no Windows path (`D:\...`) */
@@ -63,6 +64,15 @@ async function contextNow(cwd) {
 /** Where the drafts live: under Studio home (the desktop keeps them in its data folder; the same idea — the
     installation's, not a project's). */
 const DRAFTS_DIR = () => join(studioHomeDir() ?? sharedHome(), 'web-host', 'chat-drafts');
+/** The skills surface (C2), made once: the person's own folder where openfilm/skills puts it, the on/off
+    prefs of the shared home, Studio's projects. */
+let skillsOnce = null;
+const skills = async () => (skillsOnce ??= await createSkills({
+  projects: async () => (await listProjects()).map((p) => p.path),
+  dataDir: join(studioHomeDir() ?? sharedHome(), 'web-host'),
+  mine: (await skillsLib()).mySkillsDir(),
+  prefsHome: sharedHome(),
+}));
 /** The Python agent service's address and token (the host start gives them). */
 const AGENT = () => process.env.AGENT_URL ?? 'http://127.0.0.1:8787';
 const TOKEN = () => process.env.AGENT_TOKEN ?? '';
@@ -258,6 +268,25 @@ export default (studio) => {
       const now = await contextNow(project.path);
       return contextFor(null, now, await catalogueLib());
     },
+
+    /* ── the skills the chat shows (C2; desktop: desktop:skills:* and desktop:agents:skills). The
+       person's own live where openfilm/skills puts them, adding from an address fetches beside
+       them; the list leaves out the skills of plugins that need an MCP server or an outside
+       command line (nothing shows as usable that is not, this round) ── */
+    'POST /skills/list': async ({ req }) => {
+      const asked = await body(req);
+      return (await skills()).list(String(asked.project ?? ''), String(asked.agent ?? 'openfilm'));
+    },
+    'POST /skills/texts': async ({ req }) => {
+      const asked = await body(req);
+      return (await skills()).texts(String(asked.project ?? ''), String(asked.agent ?? 'openfilm'), asked.names);
+    },
+    'POST /skills/preview': async ({ req }) => (await skills()).preview(await body(req)),
+    'POST /skills/preview-folder': async ({ req }) => (await skills()).previewFolder(await body(req)),
+    'POST /skills/commit': async ({ req }) => (await skills()).commit(await body(req)),
+    'POST /skills/discard': async ({ req }) => (await skills()).discard(await body(req)),
+    'POST /skills/allow': async ({ req }) => (await skills()).allow(await body(req)),
+    'POST /skills/changed': async () => (await skills()).changed(),
 
     /* ── a turn: forwarded to the Python agent service; its event stream (NDJSON) back to the page
        untouched. The context rides along every time and the service puts it in a thread's first

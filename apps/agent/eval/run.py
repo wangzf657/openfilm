@@ -9,6 +9,7 @@ Usage: have the web host running (its address with key on the command line), the
 """
 from __future__ import annotations
 
+import codecs
 import csv
 import json
 import os
@@ -112,11 +113,14 @@ def main() -> int:
                                              data=json.dumps(payload).encode(),
                                              headers={"x-studio-key": key, "content-type": "application/json"})
                 with urllib.request.urlopen(req, timeout=WAIT_S) as res:
-                    asked = None
+                    ask_id = None
+                    # decode as it comes: a chunk may cut a character in half (2026-12-26, run #8)
+                    decoder = codecs.getincrementaldecoder("utf-8")("replace")
                     stream = (out_dir / f"{item['id']}.ndjson").open("a", encoding="utf-8")
                     for raw in res:
-                        stream.write(raw.decode("utf-8", "replace"))
-                        for line in raw.decode("utf-8", "replace").splitlines():
+                        text = decoder.decode(raw)
+                        stream.write(text)
+                        for line in text.splitlines():
                             line = line.strip()
                             if not line:
                                 continue
@@ -130,17 +134,17 @@ def main() -> int:
                                 error = str(event.get("error"))[:200]
                             elif event.get("kind") == "tool_call":
                                 tool_blob.append(json.dumps(event.get("input") or {}, ensure_ascii=False))
-                                title = str(event.get("title") or "")
-                                if title == "ask_person":
-                                    asked = event
+                            elif event.get("kind") == "question" and event.get("requestId"):
+                                # the id to answer lives on the question event, not the tool call
+                                ask_id = str(event["requestId"])
                             usage = event.get("usage")
                             if isinstance(usage, dict):
                                 tokens_in += int(usage.get("input", 0) or 0)
                                 tokens_out += int(usage.get("output", 0) or 0)
                 stream.close()
-                if asked is not None:
+                if ask_id is not None:
                     log(f"  #{item['id']}: the agent asked — answering and reading on")
-                    route, payload = "/answer", {"thread": payload["thread"], "requestId": asked.get("requestId"),
+                    route, payload = "/answer", {"thread": payload["thread"], "requestId": ask_id,
                                                  "answers": {"q1": {"text": "好，继续吧。"}}}
                     continue
                 break

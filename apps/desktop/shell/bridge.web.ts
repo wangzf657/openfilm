@@ -113,6 +113,8 @@ const rosterSignal = signal<readonly unknown[]>(roster);
 
 /* ── the agent sessions and their events (desktop: local-agents-ipc.mjs) ─────── */
 type AgentEvent = Record<string, unknown> & { key: string; kind: string };
+/** the chat's slash menu reads own.skills, so the shape must be whole (app-bridge.ts SkillListing) */
+type SkillListingLike = { openfilm: unknown[]; own: { agent: string; filtered: boolean; skills: unknown[] }; mine: string };
 const agentEvents = new Set<Listener<AgentEvent>>();
 /** sessions opened here, by key: the thread the Python service resumes, the turn running, if any;
     `awaiting` when the turn stopped at a question (the answer continues it — no done until then) */
@@ -375,15 +377,17 @@ const native = {
     },
   },
   skills: {
-    /* SkillListing (app-bridge.ts:212): the chat's slash menu reads own.skills, so the shape must be whole */
-    list: async () => ({ openfilm: [], own: { agent: 'openfilm', filtered: false, skills: [] }, mine: '' }),
-    texts: async (_project: string, _agent: string, names: string[]) => names.map((name) => ({ name, text: '' })),
-    allow: async () => ({ ok: true }),
-    changed: async () => ({}),
-    preview: async () => { throw new Error('the web edition does not add skills from a link yet'); },
-    previewFolder: async () => { throw new Error('the web edition does not add skills from a folder yet'); },
-    commit: async () => { throw new Error('the web edition does not install skills yet'); },
-    discard: async () => {},
+    /* the host reads the same files as the desktop's skills-ipc (C2); the list leaves out the skills
+       of plugins that need an MCP server or an outside command line (nothing shows as usable that is
+       not, this round), and the folder dialog's words come back cancelled (a browser drops no folder) */
+    list: (project: string, agent: string) => call<SkillListingLike>(`/skills/list`, { project, agent }),
+    texts: (project: string, agent: string, names: string[]) => call<Array<{ name: string; text: string }>>(`/skills/texts`, { project, agent, names }),
+    allow: (agent: string, name: string, allowed: boolean) => call<{ ok: boolean }>(`/skills/allow`, { agent, name, allowed }),
+    changed: () => call<{ ok: boolean }>(`/skills/changed`, {}),
+    preview: (url: string) => call<{ ok: boolean; id?: string; skills?: unknown[]; error?: string }>(`/skills/preview`, { url }),
+    previewFolder: (path: string | null, _words?: { title: string; button: string }) => call<{ ok: boolean; id?: string; skills?: unknown[]; error?: string; cancelled?: boolean }>(`/skills/preview-folder`, { folder: path }),
+    commit: (id: string, covers?: Record<string, string>) => call<{ ok: boolean; skills?: unknown[]; error?: string }>(`/skills/commit`, { id, covers }),
+    discard: (id: string) => call<{ ok: boolean }>(`/skills/discard`, { id }),
   },
   prefs: {
     get: async () => prefsSignal.get(),
