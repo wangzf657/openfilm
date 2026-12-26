@@ -17,16 +17,15 @@
  * messages to `/api/projects/<id>/history/turns/…` (start, keep, undo).
  */
 import { execFile } from 'node:child_process';
-import { createReadStream, statSync } from 'node:fs';
+import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join, resolve, sep } from 'node:path';
-import { mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { studioHomeDir } from 'openfilm/kernel/locations';
 import { HttpError, listProjects, moveToTrash, readJson, sharedHome } from 'openfilm/plugin-server';
 import { createChatDrafts } from '@openfilm/web-host/lib/chat-drafts.mjs';
-import { fileOf, logsDir } from '@openfilm/web-host/lib/chat-store.mjs';
+import { attachmentsDir, fileOf, logsDir } from '@openfilm/web-host/lib/chat-store.mjs';
 import { changes, dropHold, holdDir, ownChanges, snapshot, turnBefore } from '@openfilm/web-host/lib/file-changes.mjs';
 import {
   deleteConversation, describePaths, flushRunningTurn, keepSessions, loadChat, readLog, readSessions,
@@ -84,6 +83,22 @@ async function projectFolder(path) {
   const found = (await listProjects()).find((p) => resolve(p.path) === want);
   if (!found) throw new HttpError(403, 'not a project of Studio’s');
   return want;
+}
+
+/** A big attachment's staging file (C3): the name is the upload's own id, nothing else reaches it. */
+const stagingName = (upload) => {
+  if (typeof upload !== 'string' || !/^[A-Za-z0-9-]{8,64}$/.test(upload)) throw new HttpError(400, 'which upload?');
+  return `.staging-${upload}`;
+};
+/** Staging files of uploads that never finished (the page closed mid-way): gone after a day. */
+function sweepStaging(dir) {
+  try {
+    for (const file of readdirSync(dir)) {
+      if (!file.startsWith('.staging-')) continue;
+      const kept = statSync(join(dir, file));
+      if (Date.now() - kept.mtimeMs > 24 * 60 * 60 * 1000) rmSync(join(dir, file), { force: true });
+    }
+  } catch { /* no folder yet, or one file held: the next upload sweeps again */ }
 }
 
 export default (studio) => {
@@ -161,7 +176,30 @@ export default (studio) => {
     },
     'POST /chat/attachment': async ({ req }) => {
       const asked = await body(req);
-      return saveAttachment(await projectFolder(asked.project), asked.name, Buffer.from(asked.bytes ?? '', 'base64'));
+      const project = await projectFolder(asked.project);
+      const data = Buffer.from(asked.bytes ?? '', 'base64');
+      /* a big drop comes in parts (C3; the browser File has no path, so every drop takes the bytes
+         road, and this route's JSON cap holds each request well below Studio's): the parts append
+         to a staging file beside the attachments, the last one lands as the file would. A part
+         left behind (the page closed mid-upload) is swept when the next upload starts */
+      const parts = Number(asked.parts ?? 0);
+      if (Number.isInteger(asked.part) && asked.part >= 0 && Number.isInteger(parts) && parts > 0) {
+        const staging = join(attachmentsDir(project), stagingName(asked.upload));
+        if (asked.part === 0) {
+          mkdirSync(attachmentsDir(project), { recursive: true });
+          sweepStaging(attachmentsDir(project));
+          writeFileSync(staging, data);
+        } else if (existsSync(staging)) {
+          appendFileSync(staging, data);
+        } else throw new HttpError(400, 'which upload?');
+        if (asked.part >= parts - 1) {
+          const said = saveAttachment(project, asked.name, readFileSync(staging));
+          rmSync(staging, { force: true });
+          return said;
+        }
+        return { uploading: asked.part };
+      }
+      return saveAttachment(project, asked.name, data);
     },
     'POST /chat/paths': async ({ req }) => describePaths((await body(req)).paths),
     'POST /chat/unsaved': async ({ req }) => {

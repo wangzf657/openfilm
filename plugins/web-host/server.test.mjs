@@ -9,7 +9,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startStudio } from 'openfilm/server';
@@ -145,6 +145,23 @@ test('attachments and reference pictures land in the project', async () => {
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
   const ref = await apiJson('/chat/ref-image', { method: 'POST', body: { project: project.path, turnId: 't9', n: 1, bytes: jpeg.toString('base64') } });
   assert.ok(ref.path, JSON.stringify(ref));
+});
+
+test('a big attachment arrives in parts, lands whole, and a wrong id is refused (C3)', async () => {
+  const parts = ['first-part-', 'second-part-', 'third-part'];
+  const upload = 'upload-c3-test-01';
+  const seen = [];
+  for (const [part, piece] of parts.entries()) {
+    seen.push(await apiJson('/chat/attachment', { method: 'POST', body: { project: project.path, name: 'big.mp4', part, parts: parts.length, upload, bytes: Buffer.from(piece).toString('base64') } }));
+  }
+  const said = seen.at(-1);
+  assert.ok(said?.path, JSON.stringify(seen));
+  assert.match(said.path, /big( \d+)?\.mp4$/);
+  assert.deepEqual(readFileSync(join(project.path, said.path)), Buffer.from(parts.join('')));
+  assert.equal(existsSync(join(project.path, '.openfilm', 'attachments', `.staging-${upload}`)), false, 'the staging file is gone');
+  /* an id that is not an id is refused before it reaches the disk */
+  const bad = await apiJson('/chat/attachment', { method: 'POST', body: { project: project.path, name: 'x.mp4', part: 1, parts: 2, upload: '../escape', bytes: '' } });
+  assert.equal(bad.error ?? '', 'which upload?', JSON.stringify(bad));
 });
 
 test('file changes: snapshot sees the change, undo lets go (A2 chain)', async () => {

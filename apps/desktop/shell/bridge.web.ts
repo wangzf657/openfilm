@@ -350,7 +350,23 @@ const native = {
       return said;
     },
     saveRefImage: (project: string, turnId: string, n: number, bytes: ArrayBuffer) => call(`/chat/ref-image`, { project, turnId, n, bytes: b64(bytes) }),
-    saveAttachment: (project: string, name: string, bytes: ArrayBuffer) => call(`/chat/attachment`, { project, name, bytes: b64(bytes) }),
+    saveAttachment: async (project: string, name: string, bytes: ArrayBuffer) => {
+      /* a browser File has no path, so every drop takes the bytes road; one request stays small
+         (C3): a bigger file goes in parts the host appends to a staging file, the last of which
+         lands as the file would. The measured 20 s 1080p clip is 20.3 MB, so it takes three parts */
+      const whole = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      if (whole.length <= ATTACH_PART_BYTES) return call(`/chat/attachment`, { project, name, bytes: b64(whole) });
+      const upload = crypto.randomUUID();
+      const parts = Math.ceil(whole.length / ATTACH_PART_BYTES);
+      let said: unknown = null;
+      for (let part = 0; part < parts; part++) {
+        said = await call(`/chat/attachment`, {
+          project, name, part, parts, upload,
+          bytes: b64(whole.subarray(part * ATTACH_PART_BYTES, Math.min((part + 1) * ATTACH_PART_BYTES, whole.length))),
+        });
+      }
+      return said as { path: string };
+    },
     describePaths: (paths: string[]) => call(`/chat/paths`, { paths }),
     unsaved: (project: string, except?: string[]) => call(`/chat/unsaved`, { project, except }),
     /* the undo chain, the way the desktop splits it (chat-ipc.mjs): the plugin keeps the files on disk, Studio keeps
@@ -435,12 +451,16 @@ function download(path: string) {
 }
 
 /** ArrayBuffer → base64, for the chat's pictures and attachments (fetch carries JSON only). */
-function b64(bytes: ArrayBuffer): string {
-  const view = new Uint8Array(bytes);
+function b64(bytes: ArrayBuffer | Uint8Array): string {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let out = '';
   for (let i = 0; i < view.length; i += 0x8000) out += String.fromCharCode(...view.subarray(i, i + 0x8000));
   return btoa(out);
 }
+
+/** One attachment request carries at most this many bytes (C3): the route's JSON cap is far above,
+   and the parts append on the host. */
+const ATTACH_PART_BYTES = 8 << 20;
 
 (window as unknown as { openfilmNative: unknown }).openfilmNative = native;
 
