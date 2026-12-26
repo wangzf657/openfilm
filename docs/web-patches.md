@@ -27,4 +27,6 @@ Checked against on every upstream merge (the master plan's constraint 2, D11). P
 
 | W17 | `plugins/web-host/server.mjs`（`forward`，`http` 随行引入） | 转发 `/turns`、`/answer` 到 Python 服务的取流从 `fetch`（undici）改为 `node:http` 请求 | undici 默认 `bodyTimeout` 300 秒：回合里一条长命令（渲染、转写）静默超过 300 秒，流被 undici 掐断（`UND_ERR_BODY_TIMEOUT`；评测 #7/#13 实测复现），页面只见流断、无 done。桌面版智能体同进程无此间隙；`node:http` 客户端默认无 body 超时，状态码与 content-type 照传、NDJSON 原样透传，语义不变 |
 
+| W18 | 桌面的测试与夹具：`apps/desktop/src/tag-asks.test.mjs`、`watched-links.test.mjs`（语言表清单改两语言）；`apps/desktop/scripts/installer-files.test.mjs`（删 electron-builder 补丁那一例，补丁已随 B3 删）；`apps/desktop/bench/stall-mount.tsx`、`markdown-audio.tsx`（两个挂载夹具设英文）；`apps/desktop/README.md`（去掉已删测试的三段） | 测试跟着本分支的改动走：语言表只剩两套（W15）、安装器补丁删除（3.6）、聊天默认语言改成中文（W15）之后夹具挂出来的页面是中文，测试还在找英文文案 | 不改产品代码。删掉的测试（会话连接器命令的端到端测试、`apps/desktop/bench/` 下 22 个没有测试命令跑的测试）登记在 `removed-paths.txt`。取数见 `docs/phase0/02-facts.zh-CN.md` 第 18.1 条 |
+
 Upstream files NOT changed (once planned, found unnecessary): `ui/src/shell/top-bar.tsx` (the "get the desktop app" hint's condition `!studioHost` already covers the web), `ui/src/lib/app-mode.ts` (`hasModes` covers it), `packages/openfilm/studio/server/*` beyond W7 (the host API rides the plugin-server extension; D3 verified).

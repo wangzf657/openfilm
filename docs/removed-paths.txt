@@ -28,3 +28,21 @@ apps/desktop/chat/src/i18n/locales/ko.ts 3.2
 packages/openfilm/studio/ui/src/i18n/es.ts 3.2
 packages/openfilm/studio/ui/src/i18n/ja.ts 3.2
 packages/openfilm/studio/ui/src/i18n/ko.ts 3.2
+# the desktop bench's tests (run against the built Electron app, by no test command here) and the fixtures only they mounted
+apps/desktop/bench/*.test.mjs 3.5
+apps/desktop/bench/activity-layout.tsx 3.5
+apps/desktop/bench/agent-loop-tasks.mjs 3.5
+apps/desktop/bench/agent-loop.mjs 3.5
+apps/desktop/bench/agent-sign-in.tsx 3.5
+apps/desktop/bench/agent-startup.tsx 3.5
+apps/desktop/bench/agent-together.mjs 3.5
+apps/desktop/bench/attachment-preview.tsx 3.5
+apps/desktop/bench/model-options.tsx 3.5
+apps/desktop/bench/model-popover-layout.tsx 3.5
+apps/desktop/bench/openfilm-models.tsx 3.5
+apps/desktop/bench/prompt-pills.tsx 3.5
+apps/desktop/bench/results/electron-4*.json 3.5
+apps/desktop/bench/turn-log.tsx 3.5
+apps/desktop/bench/web-watch-main.mjs 3.5
+# the test of a command 3.4 removed (the session connector commands)
+apps/desktop/src/connector-command-e2e.test.mjs 3.4

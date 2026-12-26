@@ -97,4 +97,11 @@ openfilm 全套 1813 例首轮 12 败，逐一取证后：2 例真缺陷已修�
 - **临时目录 8.3 短名**（begin 1 例）：本机 `TEMP` 用的是短名形式（`ADMINI~1`，其余机器多为长名），测试比较短名与长名形式的同一路径，环境所致。基线日志里的机器临时路径已统一替换成 `<temp>`。
 - **锁顺序时序**（history-lock 1 例）：谁先拿到锁按事件循环排到，全套并发压力下偶现 b 先于 a，单跑必绿——时序敏感型，非平台缺陷。
 
-desktop 全套 1343 例，套件内 7 个 not ok，逐一单跑取证：**时序型 5 个**（agent-stall 重试、chat-quotes 引用、pi 恢复与 pi 共享账号两例、agents 开窗——单跑全绿，套件并发压力下偶现；开窗那例随后再跑也绿）＋**环境 2 个**：chat-audio（Playwright 页面 `load` 等不到，本机 headless Chromium 拉音频资源卡住）与 local-connectors（本机 PATH 里 GNU tar 把 `C:\...` 当远程主机，Windows 自带 bsdtar 无此问题）、environment 的 ComSpec（bash 启动链带来大写 `COMSPEC`，与注册表读回的 `ComSpec` 同值两形，计数 2≠1）。全部非改动所致。见 01-test-desktop.txt/fails.txt。
+desktop 全套 1343 例，套件内 7 个 not ok，逐一单跑取证：**时序型 5 个**（agent-stall 重试、chat-quotes 引用、pi 恢复与 pi 共享账号两例、agents 开窗——单跑全绿，套件并发压力下偶现；开窗那例随后再跑也绿）＋**环境 2 个**：chat-audio（Playwright 页面 `load` 等不到，本机 headless Chromium 拉音频资源卡住）与 local-connectors（本机 PATH 里 GNU tar 把 `C:\...` 当远程主机，Windows 自带 bsdtar 无此问题）、environment 的 ComSpec（bash 启动链带来大写 `COMSPEC`，与注册表读回的 `ComSpec` 同值两形，计数 2≠1）。全部非改动所致。例数与失败名单在 `01-baseline.zh-CN.md`。
+
+### 18.1 更正与复跑（2026-12-26 晚，Node 22）【实测】
+
+- 阶段 0 时这三个界面测试单跑是绿的；B3 把聊天的默认语言改成中文之后，`agent-stall-ui`（3 例）、`chat-quotes-ui`、`chat-audio-ui` 单跑也红了——夹具直接挂载聊天、没人告诉它语言，页面是中文，测试还在找英文文案（`Retry`、`Close`、`Send edit instruction`）。上面对它们的“时序/环境”归类只对当时成立。修法：两个挂载夹具（`apps/desktop/bench/stall-mount.tsx`、`markdown-audio.tsx`）里设英文（`web-patches.md` W18）。修后单跑 3/3、1/1、5/5。
+- 同一轮删掉的：会话连接器命令的端到端测试（被测命令 B6 已删）、安装器补丁那一例（补丁 B3 已删）、`apps/desktop/bench/` 下 22 个没有任何测试命令跑的测试和只有它们挂载的夹具（`removed-paths.txt`）。`scripts/test-cover.mjs` 现在是 1052 个测试文件全部在一条测试命令之下。
+- 桌面全套复跑（Node v22.21.1）：1339 例，过 1315、败 2、取消 0、跳过 22。败的两例：`environment` 的 ComSpec（环境，同上）；`local-agents-ipc`“the page is told its process ended”（单跑 15/15，时序）。没有真失败。
+- 同一轮其余各套：`plugins/web-host` 15/15，`apps/web-host` 38/38，`plugins/local-tts` 5/5，内核的四个清单测试 34/34，plugin-check 7/7，`scripts/` 13/13，184 个插件逐个过 plugin-check 0 错，智能体服务 pytest 16 过 6 跳过。

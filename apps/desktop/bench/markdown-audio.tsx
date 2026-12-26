@@ -4,8 +4,12 @@ import { createRoot } from 'react-dom/client';
 import { Markdown } from '../chat/src/components/Markdown';
 import { ChatProjectContext } from '../chat/src/lib/developer';
 import { ProjectFolderContext, readStudioProject } from '../chat/src/lib/studio-film';
+import { setLanguage } from '../chat/src/i18n';
 import '../shell/shell.css';
 import '../chat/src/chat.css';
+
+// The test reads English words; the chat starts in Chinese until Studio says its language.
+setLanguage('en');
 
 function Fixture() {
   const [folder, setFolder] = React.useState<string | null>(null);

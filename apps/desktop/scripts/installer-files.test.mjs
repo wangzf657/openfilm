@@ -221,22 +221,6 @@ function armProgram() {
   return join(agent, '..', 'pi-tui', 'native', 'win32', 'prebuilds', 'win32-arm64', 'win32-platform.node');
 }
 
-test('electron-builder runs OpenFilm\'s installation in place of its own (patches/app-builder-lib)', () => {
-  const require = createRequire(require_resolve_builder());
-  const section = readFileSync(require.resolve('app-builder-lib/templates/nsis/installSection.nsh'), 'utf8');
-  assert.match(section, /!ifmacrodef customInstallFiles\r?\n\s*!insertmacro customInstallFiles\r?\n!else\r?\n!insertmacro uninstallOldVersion SHELL_CONTEXT[\s\S]*!insertmacro installApplicationFiles\r?\n!endif/);
-  assert.match(nsh, /!macro customInstallFiles\r?\n\s*Call OpenFilmInstallFiles/);
-  /* makensis on Windows finds no file by a path with forward slashes (CI, 2026-12-05); on macOS it reads either */
-  const includes = [...nsh.matchAll(/^\s*!include\b.*$/gm)].map((m) => m[0]);
-  assert.ok(includes.length > 0);
-  for (const line of includes) assert.doesNotMatch(line, /"[^"]*\/[^"]*"/, line);
-  /* the patch is for the electron-builder the app builds with */
-  const desktop = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  const root = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
-  assert.equal(root.pnpm.patchedDependencies[`app-builder-lib@${desktop.devDependencies?.['electron-builder'] ?? desktop.dependencies['electron-builder']}`],
-    `patches/app-builder-lib@${desktop.devDependencies?.['electron-builder'] ?? desktop.dependencies['electron-builder']}.patch`);
-});
-
 /** where electron-builder resolves its own app-builder-lib from */
 function require_resolve_builder() {
   return createRequire(new URL('../package.json', import.meta.url)).resolve('electron-builder/package.json');
