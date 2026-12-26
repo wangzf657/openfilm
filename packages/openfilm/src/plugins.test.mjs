@@ -141,7 +141,7 @@ test('OpenFilm comes with Cut, Canvas, Avatar, Sound, Browser, the connectors, t
   const BY_COMMAND_LINE = Object.keys(COMMAND_LINES);
   /* the services, in the order Settings lists them: a service is a plugin that brings one (Settings › Services shows
      it, src/service-manifest.mjs), so off as a plugin */
-  const SERVICES = ['elevenlabs', 'inworld', 'cartesia', 'openai', 'google', 'fal', 'openrouter', 'volcengine', 'pexels', 'pixabay', 'brave', 'tavily', 'groq', 'azure', 'doubao', 'dashscope', 'mimo', 'keenable', 'fishaudio', 'firecrawl', 'wikimedia-commons', 'nasa', 'internet-archive'];
+  const SERVICES = ['elevenlabs', 'inworld', 'cartesia', 'openai', 'google', 'fal', 'openrouter', 'volcengine', 'pexels', 'pixabay', 'brave', 'tavily', 'groq', 'azure', 'doubao', 'dashscope', 'mimo', 'keenable', 'fishaudio', 'firecrawl', 'wikimedia-commons', 'nasa', 'internet-archive', 'local-tts'];
   /* connectors and services are each listed on their own, so in an order of their own: here what is neither, then that all of them are off */
   const reached = (/** @type {{ id: string }} */ p) => CONNECTORS.includes(p.id) || SERVICES.includes(p.id) || BY_COMMAND_LINE.includes(p.id);
   assert.deepEqual(PLUGINS.filter((p) => !p.library && !reached(p)).map((p) => [p.id, p.on]), [['cut', true], ['canvas', true], ['avatar', true], ['screening', false], ['sound', true], ['browser', false], ['web-host', true]]);

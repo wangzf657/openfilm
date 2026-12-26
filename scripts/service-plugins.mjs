@@ -22,7 +22,7 @@ const WORDS = join(ROOT, 'packages', 'openfilm', 'studio', 'ui', 'src', 'i18n');
 
 /** OpenFilm's own services, in the order Settings lists them (after them, the kernel's two: OpenFilm, Local services). */
 export const OFFICIAL_SERVICES = Object.freeze(['elevenlabs', 'inworld', 'cartesia', 'openai', 'google', 'fal', 'openrouter', 'volcengine', 'pexels',
-  'pixabay', 'brave', 'tavily', 'groq', 'azure', 'doubao', 'dashscope', 'mimo', 'keenable', 'fishaudio', 'firecrawl', 'wikimedia-commons', 'nasa', 'internet-archive']);
+  'pixabay', 'brave', 'tavily', 'groq', 'azure', 'doubao', 'dashscope', 'mimo', 'keenable', 'fishaudio', 'firecrawl', 'wikimedia-commons', 'nasa', 'internet-archive', 'local-tts']);
 const LANGUAGES = /** @type {const} */ (['en', 'zh-CN', 'ja', 'ko', 'es']);
 const TABLES = /** @type {const} */ ({ en: ['en.ts', 'en'], 'zh-CN': ['zh-CN.ts', 'zhCN'], ja: ['ja.ts', 'ja'], ko: ['ko.ts', 'ko'], es: ['es.ts', 'es'] });
 

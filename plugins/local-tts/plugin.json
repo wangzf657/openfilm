@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "local-tts",
+  "description": "The voices already on this computer: voice-over with no key, no account and no network, spoken by Windows' System.Speech.",
+  "author": {
+    "name": "OpenFilm",
+    "url": "https://openfilm.dev"
+  },
+  "homepage": "https://openfilm.dev",
+  "repository": "https://github.com/openfilm/openfilm/tree/main/plugins/local-tts",
+  "license": "MIT",
+  "extensions": {
+    "dev.openfilm": {
+      "order": 124,
+      "title": {
+        "en": "Local voices",
+        "zh-CN": "本机音色",
+        "ja": "この端末の声",
+        "ko": "이 기기의 목소리",
+        "es": "Voces locales"
+      },
+      "summary": {
+        "en": "The voices already on this computer: voice-over with no key, no account and no network, spoken by Windows' System.Speech.",
+        "zh-CN": "用这台电脑上已有的音色配音：不要密钥、不要账号、不联网，由 Windows 的 System.Speech 发声。",
+        "ja": "この端末にある声でナレーションを：キーもアカウントもネットワークも不要、Windows の System.Speech が話します。",
+        "ko": "이 컴퓨터에 이미 있는 목소리로 내레이션을: 키도 계정도 네트워크도 없이, Windows의 System.Speech가 말합니다.",
+        "es": "Narre con las voces que ya hay en esta máquina: sin clave, sin cuenta y sin red; habla el System.Speech de Windows."
+      },
+      "about": "the voices on this machine: voice-over with no key, on Windows",
+      "on": false,
+      "service": {
+        "name": "Local voices",
+        "verbs": [
+          "voice",
+          "tts"
+        ],
+        "models": {},
+        "key": {
+          "hosts": []
+        },
+        "keyless": true,
+        "links": {}
+      }
+    }
+  }
+}

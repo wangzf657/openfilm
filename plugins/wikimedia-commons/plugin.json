@@ -11,7 +11,7 @@
   "license": "MIT",
   "extensions": {
     "dev.openfilm": {
-      "order": 120,
+      "order": 121,
       "title": {
         "en": "Wikimedia Commons",
         "zh-CN": "维基共享资源",

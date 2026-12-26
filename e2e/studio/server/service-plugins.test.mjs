@@ -26,8 +26,8 @@ const modulesOf = (/** @type {string} */ id) => readdirSync(join(PLUGINS, id)).f
 const code = (/** @type {string} */ file) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const IMPORT = /(?:import|export)\s[^'"`;]*?from\s*['"]([^'"]+)['"]|import\s*\(\s*['"]([^'"]+)['"]\s*\)|import\s+['"]([^'"]+)['"]/g;
 
-/** The services that take no key at all: public collections. */
-const OPEN = new Set(['wikimedia-commons', 'nasa', 'internet-archive']);
+/** The services that take no key at all: public collections, and the voices on the machine. */
+const OPEN = new Set(['wikimedia-commons', 'nasa', 'internet-archive', 'local-tts']);
 
 test('the services are the ones OpenFilm brings, each a plugin of its own, its code its <id>.mjs', () => {
   assert.deepEqual(services, [...OFFICIAL_SERVICES].sort());
