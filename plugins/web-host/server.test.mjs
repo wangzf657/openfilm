@@ -179,6 +179,9 @@ test('/download gives a project file with a content-disposition (A2 #5)', async 
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-disposition') ?? '', /film\.mp4/);
   assert.equal(await res.text(), 'fake film bytes');
+  /* asked first (`ask`): only that it is there and how big — the page takes nothing it would have to refuse */
+  const asked = await apiJson(`/download?project=${encodeURIComponent(project.id)}&path=${encodeURIComponent('exports/film.mp4')}&ask`);
+  assert.deepEqual(asked, { size: 'fake film bytes'.length });
 });
 
 test('/download refuses paths that leave the project, and folders (A2 #5)', async () => {
@@ -188,6 +191,8 @@ test('/download refuses paths that leave the project, and folders (A2 #5)', asyn
   assert.equal(absolute.status, 403, `an absolute path answered ${absolute.status}`);
   const folder = await api(`/download?project=${encodeURIComponent(project.id)}&path=${encodeURIComponent('exports')}`);
   assert.equal(folder.status, 404, `a folder answered ${folder.status}`);
+  const askedFolder = await api(`/download?project=${encodeURIComponent(project.id)}&path=${encodeURIComponent('exports')}&ask`);
+  assert.equal(askedFolder.status, 404, `a folder asked for answered ${askedFolder.status}`);
   const missing = await api(`/download?project=${encodeURIComponent(project.id)}&path=${encodeURIComponent('no-such.mp4')}`);
   assert.equal(missing.status, 404, `a missing file answered ${missing.status}`);
 });

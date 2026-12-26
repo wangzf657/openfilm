@@ -82,13 +82,19 @@ export function ConversationMenuProvider({ project, onAttach, children }: {
         ] });
         items.push({ id: 'actions', separator: true });
         items.push(item(target.audio ? 'playAudio' : 'openStudio', target.open ?? (() => openConversationFile(target.path))));
-        const reveal = () => {
-          const failed = () => toast.showError(t('conversationMenu.revealFailed'));
-          void fetch(`/api/projects/${encodeURIComponent(project.id)}/reveal`, {
-            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: target.path }),
-          }).then((res) => { if (!res.ok) failed(); }, failed);
-        };
-        items.push(item(platform === 'darwin' ? 'revealFinder' : 'revealFile', reveal));
+        if (platform === 'web') {
+          /* a page in a plain browser has no file manager: the file is taken as a download (what the
+             shell's revealPath does there) */
+          items.push(item('download', () => void desktopBridge()?.revealPath(absolute)));
+        } else {
+          const reveal = () => {
+            const failed = () => toast.showError(t('conversationMenu.revealFailed'));
+            void fetch(`/api/projects/${encodeURIComponent(project.id)}/reveal`, {
+              method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: target.path }),
+            }).then((res) => { if (!res.ok) failed(); }, failed);
+          };
+          items.push(item(platform === 'darwin' ? 'revealFinder' : 'revealFile', reveal));
+        }
       } else if (target.kind === 'reference') {
         items.push(target.reference.link ? copy('copyReference', target.reference.link) : copy('copyName', target.reference.label));
         if (target.open) items.push({ id: 'actions', separator: true }, item('showReference', target.open));

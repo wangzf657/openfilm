@@ -206,14 +206,37 @@ export async function cancelExport(projectId: string, jobId: string): Promise<vo
   await call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
 }
 
-/** Show the export's file in the system's file manager. The answer names the file, so a page with no
- * file manager (the web edition) can take it as a download instead. */
-export async function revealExport(projectId: string, jobId: string): Promise<{ file?: string }> {
-  return call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}/reveal`, { method: 'POST', json: {} });
+/** Whether the page runs on the machine whose files these are: the desktop host says so (`manyConnections`, the
+ * marker lib/media-queue goes by too). A page in a plain browser — the web edition — has no file manager to show
+ * a file in and no app to open it with: it takes the file as a download instead. */
+const onThisMachine = () => typeof window !== 'undefined'
+  && (window as { openfilmHost?: { manyConnections?: true } }).openfilmHost?.manyConnections === true;
+
+/** A finished export's file, taken to the browser's downloads. The film plugin's own route gives that job's file and
+ * nothing else: a page could not simply follow the file's path, since exports are written outside the project. The
+ * first of what the job made (a job that made several — stems, stills — is taken one file at a time by its route).
+ * Asked first, so when the file is gone the route's reason is thrown — and shown — rather than saved as a file. */
+async function takeExport(projectId: string, jobId: string): Promise<void> {
+  const file = `${endpoint(projectId)}/${encodeURIComponent(jobId)}/file`;
+  await call(`${file}?ask`);
+  const a = document.createElement('a');
+  a.href = file;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
-/** Open the export's file in the app the system opens it with. */
+/** Show the export's file in the system's file manager; where there is none (the web edition), take it as a download. */
+export async function revealExport(projectId: string, jobId: string): Promise<void> {
+  if (!onThisMachine()) return takeExport(projectId, jobId);
+  await call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}/reveal`, { method: 'POST', json: {} });
+}
+
+/** Open the export's file in the app the system opens it with; where there is none (the web edition), take it as a
+ * download. */
 export async function openExport(projectId: string, jobId: string): Promise<void> {
+  if (!onThisMachine()) return takeExport(projectId, jobId);
   await call(`${endpoint(projectId)}/${encodeURIComponent(jobId)}/open`, { method: 'POST', json: {} });
 }
 

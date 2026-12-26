@@ -259,18 +259,22 @@ export const ExportTray = React.forwardRef<ExportTrayHandle, { projectId: string
                   </button>
                 ) : job.status === 'done' && job.outputs[0] ? (
                   <span className="flex shrink-0 items-center gap-0.5">
+                    {/* opened in its app only where files can be opened: a page in a plain browser takes the file (below) */}
+                    {!onThisMachine ? null : (
+                      <button
+                        type="button"
+                        onClick={() => fileAction(openExport(job.project || projectId, job.id))}
+                        title={t('plugin.cut.exportTray.open')}
+                        aria-label={t('plugin.cut.exportTray.open')}
+                        className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
+                      >
+                        <Play size={13} />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => fileAction(openExport(job.project || projectId, job.id))}
-                      title={t('plugin.cut.exportTray.open')}
-                      aria-label={t('plugin.cut.exportTray.open')}
-                      className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"
-                    >
-                      <Play size={13} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileAction(takeOrReveal(job.project || projectId, job.id))}
+                      data-export-download={onThisMachine ? undefined : ''}
+                      onClick={() => fileAction(revealExport(job.project || projectId, job.id))}
                       title={t(onThisMachine ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
                       aria-label={t(onThisMachine ? 'exportTray.reveal' : 'plugin.cut.assets.download')}
                       className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"

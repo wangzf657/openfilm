@@ -228,13 +228,13 @@ const native = {
     };
   },
   pathForFile: (_file: File) => '', // no path on a browser File: its bytes are uploaded instead
-  /* "show in the file manager" has no browser answer: the file is taken as a download instead
-     (master plan 3.5). The route only gives files of Studio's own projects — anything else it
-     refuses, and the click does nothing, as a reveal that found nothing would */
+  /* "show in the file manager" has no browser answer: the file is taken as a download instead. The route
+     only gives files of Studio's own projects — anything else it refuses, and the click does nothing, as a
+     reveal that found nothing would */
   revealPath: (path: string) => download(path),
   pickFolder: async () => null, // Studio falls back to its own picker (ui/src/lib/saved.ts)
   pickFiles: async () => [],
-  capture: async () => null, // a reference goes without a picture (master plan 3.5)
+  capture: async () => null, // a reference goes without a picture: no screenshot of a browser page
   /* no `social` and no `connectors` members: the desktop bridge then builds a host without them
      (the same spread it uses for `library`), and Studio hides the creator and connector entries
      (C1; the desktop's markers decide, upstream code unchanged) */
@@ -430,10 +430,13 @@ const native = {
 };
 
 /** One file of the machine, taken to the browser's downloads folder: the anchor carries the page's
-    own cookie, so Studio's key check is the same one every request here passes. */
-function download(path: string) {
+    own cookie, so Studio's key check is the same one every request here passes. Asked first: a path
+    the route refuses (not a file of a project) is not saved as a file holding the refusal. */
+async function download(path: string) {
+  const query = `path=${encodeURIComponent(path)}`;
+  if (!await call(`${API}/download?${query}&ask`).then(() => true, () => false)) return;
   const a = document.createElement('a');
-  a.href = `${API}/download?path=${encodeURIComponent(path)}`;
+  a.href = `${API}/download?${query}`;
   a.download = '';
   document.body.appendChild(a);
   a.click();

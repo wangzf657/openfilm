@@ -18,9 +18,10 @@
  */
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ChevronRight, ClipboardCopy, FolderOpen, KeyRound, RefreshCw, ScrollText, X } from 'lucide-react';
+import { AlertTriangle, ChevronRight, ClipboardCopy, Download, FolderOpen, KeyRound, RefreshCw, ScrollText, X } from 'lucide-react';
 import { useT } from '@/i18n';
 import { chatLayer } from '@/lib/chat-layer';
+import { desktopBridge } from '@/lib/desktop-bridge';
 import { modelCalls, textOf, usageOf, type ModelCall, type RawCall } from '@/lib/model-calls';
 import { app, type TurnLog as TurnLogData, type TurnLogAt } from '../app-bridge';
 import { AgentIcon, hasAgentIcon } from './AgentIcons';
@@ -84,6 +85,8 @@ function merged(prev: Shown | null, next: TurnLogData): Shown {
 
 function TurnLogViewer({ project, turnId, live, onClose }: { project: string; turnId: string; live: boolean; onClose: () => void }) {
   const t = useT();
+  /* a page in a plain browser has no folder to show the record in: there it is taken as a download */
+  const noFileManager = desktopBridge()?.platform === 'web';
   const [log, setLog] = React.useState<Shown | null | undefined>(undefined);
   const [tab, setTab] = React.useState<Tab | null>(null);
   const [copied, setCopied] = React.useState(false);
@@ -184,7 +187,10 @@ function TurnLogViewer({ project, turnId, live, onClose }: { project: string; tu
           </div>
           <button type="button" className={button} onClick={load}><RefreshCw size={13} />{t('turnLog.refresh')}</button>
           <button type="button" className={button} onClick={copy} disabled={!events.length}><ClipboardCopy size={13} />{copied ? t('turnLog.copied') : t('turnLog.copy')}</button>
-          <button type="button" className={button} onClick={() => void app.chat.reveal(project, turnId)}><FolderOpen size={13} />{t('turnLog.reveal')}</button>
+          <button type="button" className={button} data-turn-log-file={noFileManager ? 'download' : 'reveal'}
+            onClick={() => void app.chat.reveal(project, turnId)}>
+            {noFileManager ? <Download size={13} /> : <FolderOpen size={13} />}{t(noFileManager ? 'turnLog.download' : 'turnLog.reveal')}
+          </button>
           <button type="button" aria-label={t('turnLog.close')} onClick={onClose}
             className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[var(--text-faint)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text)]"><X size={16} /></button>
         </div>

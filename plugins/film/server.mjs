@@ -590,10 +590,26 @@ export default (studio) => {
         else if (await studio.open(file, true) === false) {
           throw new studio.HttpError(409, 'The system could not open this export. Import it from a compatible application.', { code: 'export-open-failed' });
         }
-        /* the web page has no file manager: it takes the file itself when the answer names it
-           (web-patches W10) */
-        return { file };
+        return {};
       })])),
+    /* a finished export's file itself, as a download: for a page that has no file manager to show it in (the web
+       edition, web-patches W10). Only what the job made — one file, the first, or the nth by `?n=`. Asked with
+       `?ask`, only whether it is there ({ size }), so a page does not take a refusal as a file */
+    'GET /projects/:project/exports/:id/file': async ({ res, params, url }) => {
+      const project = await studio.project(params.project);
+      const live = exports.list(project.id).find((j) => j.id === params.id);
+      const job = live ?? (await recentExports(project.id, project.path)).find((j) => j.id === params.id);
+      const asked = Number(url.searchParams.get('n'));
+      const file = job?.status === 'done' ? job.outputs[Number.isInteger(asked) && asked >= 0 ? asked : 0] : undefined;
+      if (!file || !await access(file).then(() => true, () => false)) throw new studio.HttpError(404, 'that export is not there any more');
+      const size = statSync(file).size;
+      if (url.searchParams.has('ask')) return { size };
+      res.writeHead(200, {
+        'Content-Type': 'application/octet-stream', 'Content-Length': size, 'Cache-Control': 'no-store',
+        'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(file))}`,
+      });
+      await pipeline(createReadStream(file), res);
+    },
     /* the project as a film to share with the Community (community-share.mjs): what each part of it holds and what
        stands in the way (GET `community`), and sharing it in the background (POST `community/share` → { job }, asked
        after as any share is: GET /api/community/share/<job>). Its poster is the cover the person chose, else the

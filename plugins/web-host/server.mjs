@@ -220,11 +220,8 @@ export default (studio) => {
       const asked = await body(req);
       return unsavedTurns(await projectFolder(asked.project), { except: Array.isArray(asked.except) ? asked.except : [] });
     },
-    /* the turn's record, for the chat's "in the file manager" — which a browser has none of: the page
-       gets the file's place and takes it as a download (A9). No turn: the logs folder, which has no
-       download — the page says so */
-    /* the host watched the film queue finish (C4): the pages showing the project hear it here, as
-       `{type:'plugin', plugin:'web-host', data:{type:'export-completed', project}}` */
+    /* the host watched the film queue finish: the pages showing the project hear it here, as
+     * `{type:'plugin', plugin:'web-host', data:{type:'export-completed', project}}` */
     'POST /export-completed': async ({ req }) => {
       const asked = await body(req);
       const project = await projectFolder(asked.project);
@@ -232,6 +229,9 @@ export default (studio) => {
       return { ok: true };
     },
 
+    /* the turn's record, for the chat's "in the file manager" — which a browser has none of: the page
+       gets the file's place and takes it as a download. No record of that turn: `{ none: true }`, and
+       nothing is taken */
     'POST /chat/reveal': async ({ req }) => {
       const asked = await body(req);
       const dir = await projectFolder(asked.project);
@@ -370,7 +370,8 @@ export default (studio) => {
 
     /* ── taking a file away (the desktop's revealPath, replaced by a download to the browser). Only a
        file of a project Studio really has: `project` (an id) with a relative path, or an absolute path
-       that resolves inside one (A2 #5: a bare path would hand out anything this user can read) ── */
+       that resolves inside one — a bare path would hand out anything this user can read. Asked with
+       `ask`, only whether it can be taken ({ size }), so the page does not take a refusal as a file ── */
     'GET /download': async ({ res, url }) => {
       const given = url.searchParams.get('path') ?? '';
       if (!given) throw new HttpError(400, 'which file?');
@@ -384,6 +385,7 @@ export default (studio) => {
       let stat;
       try { stat = statSync(wanted); } catch { throw new HttpError(404, 'no such file in the project'); }
       if (!stat.isFile()) throw new HttpError(404, 'not a file');
+      if (url.searchParams.has('ask')) return { size: stat.size };
       res.writeHead(200, {
         'content-type': 'application/octet-stream',
         'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(wanted))}`,

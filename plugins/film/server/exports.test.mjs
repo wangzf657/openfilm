@@ -3433,6 +3433,53 @@ test('the API: where exports go and what can be made here; several at once; open
   }
 });
 
+test('the file of a finished export is given as a download: only that job\'s own files, only while they are there', { timeout: 30_000 }, async () => {
+  process.env.OPENFILM_HOME = join(scratch, 'home');
+  const { startStudio } = await import('openfilm/server');
+  const { rememberExport } = await import('./export-history.mjs');
+  const studio = await startStudio({ port: 0, openBrowser: () => {} });
+  try {
+    const api = (path, init = {}) => fetch(`${studio.origin}/api${path}`, { ...init, headers: { 'x-studio-key': studio.key, ...init.headers } });
+    const made = (path) => api('/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path }) }).then((r) => r.json()).then((r) => r.project);
+    const project = await made(join(scratch, 'Taken'));
+    const other = await made(join(scratch, 'Not taken'));
+    /* an export is written outside the project (the exports folder): the route goes by the job, not by any folder */
+    const folder = join(scratch, 'exports-taken');
+    mkdirSync(folder, { recursive: true });
+    const first = Buffer.from('the mix, as bytes');
+    const second = Buffer.from('a stem, as bytes');
+    writeFileSync(join(folder, 'made.wav'), first);
+    writeFileSync(join(folder, 'stem.wav'), second);
+    const job = {
+      id: 'abcdef012345', project: project.id, name: 'Taken', label: 'Sound', kind: 'audio', ask: { kind: 'audio' },
+      status: 'done', outputs: [join(folder, 'made.wav'), join(folder, 'stem.wav')], at: Date.now(), finishedAt: Date.now(),
+    };
+    await rememberExport(project.path, job);
+    const took = await api(`/plugins/film/projects/${project.id}/exports/${job.id}/file`);
+    assert.equal(took.status, 200);
+    assert.match(took.headers.get('content-disposition') ?? '', /^attachment; filename\*=UTF-8''made\.wav$/);
+    assert.equal(took.headers.get('content-type'), 'application/octet-stream');
+    assert.deepEqual(Buffer.from(await took.arrayBuffer()), first);
+    /* a job that made several: the nth of them */
+    const stem = await api(`/plugins/film/projects/${project.id}/exports/${job.id}/file?n=1`);
+    assert.match(stem.headers.get('content-disposition') ?? '', /stem\.wav$/);
+    assert.deepEqual(Buffer.from(await stem.arrayBuffer()), second);
+    for (const n of ['?n=-1', '?n=x']) assert.equal((await api(`/plugins/film/projects/${project.id}/exports/${job.id}/file${n}`)).status, 200, `${n}: not a place in the job is the first`);
+    assert.equal((await api(`/plugins/film/projects/${project.id}/exports/${job.id}/file?n=2`)).status, 404, 'beyond what the job made: nothing');
+    /* asked first: only that it is there, and how big, so the page does not take a refusal as a file */
+    assert.deepEqual(await (await api(`/plugins/film/projects/${project.id}/exports/${job.id}/file?ask`)).json(), { size: first.length });
+    /* another project's name for it, a job there is none of: nothing */
+    assert.equal((await api(`/plugins/film/projects/${other.id}/exports/${job.id}/file`)).status, 404);
+    assert.equal((await api(`/plugins/film/projects/${project.id}/exports/000000000000/file`)).status, 404);
+    assert.equal((await api(`/plugins/film/projects/${project.id}/exports/000000000000/file?ask`)).status, 404, 'asked of a job there is none of');
+    /* its file gone: nothing, and not a made-up one */
+    rmSync(join(folder, 'stem.wav'));
+    assert.equal((await api(`/plugins/film/projects/${project.id}/exports/${job.id}/file?n=1`)).status, 404);
+  } finally {
+    await studio.close();
+  }
+});
+
 test('opening a finished export distinguishes a rejected system launch from a moved file', { timeout: 15_000 }, async () => {
   const { default: filmServer } = await import('../server.mjs');
   const { HttpError } = await import('openfilm/plugin-server');
