@@ -38,6 +38,7 @@ def _threads_file() -> Path:
 
 THREADS: dict[str, dict[str, Any]] = {}
 checkpointer: AsyncSqliteSaver | None = None
+_saver_context = None
 
 
 def _remember(thread: str, project: str, session: str) -> None:
@@ -68,13 +69,14 @@ def _known(thread: str) -> dict | None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    global checkpointer
+    global checkpointer, _saver_context
     home = _home()
     home.mkdir(parents=True, exist_ok=True)
-    checkpointer = AsyncSqliteSaver.from_conn_string(str(home / "checkpoints.sqlite3"))
-    await checkpointer.__aenter__()
+    # from_conn_string gives an async context manager; entering it is the saver itself
+    _saver_context = AsyncSqliteSaver.from_conn_string(str(home / "checkpoints.sqlite3"))
+    checkpointer = await _saver_context.__aenter__()
     yield
-    await checkpointer.__aexit__(None, None, None)
+    await _saver_context.__aexit__(None, None, None)
 
 
 app = FastAPI(lifespan=lifespan)

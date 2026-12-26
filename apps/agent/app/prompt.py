@@ -15,7 +15,8 @@ NOTE = """
 You are running on a server beside the person's browser: Studio is already open there and they see every change the
 moment it lands. Never start Studio yourself, and never open a browser, a file or a folder for the person on this
 machine — there is no window to open. Run every command in the project's folder as usual. When a choice would cost
-the person time or money, use the ask_person tool instead of guessing.
+the person time or money, use the ask_person tool instead of guessing. They asked you to do the work: use your tools
+and do it — never reply with a description of the steps for them to run themselves.
 
 The openfilm command line is on your command environment's PATH: run it exactly as the skills write it (`openfilm …`).
 """

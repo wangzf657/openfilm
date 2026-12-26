@@ -46,7 +46,9 @@ export function LibraryTabs({ active, onChoose, projectId, project, recording }:
     { id: 'tools:skills', name: t('desktopNavigation.libSkills'), updates: updates.skills },
     ...kinds.map(id => ({ id: `cat:${id}`, name: nameOfKind(id) })),
     { id: 'tools:editors', name: t('desktopNavigation.libEditors'), updates: updates.editors },
-    { id: 'tools:connectors', name: t('desktopNavigation.libConnectors') },
+    /* connectors are the app's (the desktop's native.connectors; web-patches W14) */
+    ...((window as { openfilmNative?: { connectors?: unknown } }).openfilmNative?.connectors
+      ? [{ id: 'tools:connectors', name: t('desktopNavigation.libConnectors') }] : []),
   ];
   const row = React.useRef<HTMLDivElement>(null);
   const [edges, setEdges] = React.useState({ left: false, right: false });

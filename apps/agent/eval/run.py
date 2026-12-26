@@ -86,7 +86,12 @@ def main() -> int:
     for item in prompts:
         if only and item["id"] not in only:
             continue
-        made = call("/api/projects", {"name": f"eval-{item['id']}"}, "POST").read()
+        batch = out_dir.joinpath("batch.txt")
+        tag = batch.read_text(encoding="utf-8").strip() if batch.exists() else ""
+        if not tag:
+            tag = uuid.uuid4().hex[:6]
+            batch.write_text(tag, encoding="utf-8")
+        made = call("/api/projects", {"name": f"eval-{tag}-{item['id']}"}, "POST").read()
         project = json.loads(made)["project"]
         Path(project["path"], "assets").mkdir(parents=True, exist_ok=True)
         shutil.copy(clips["demo.mp4"], Path(project["path"], "assets", "demo.mp4"))
@@ -108,7 +113,9 @@ def main() -> int:
                                              headers={"x-studio-key": key, "content-type": "application/json"})
                 with urllib.request.urlopen(req, timeout=WAIT_S) as res:
                     asked = None
+                    stream = (out_dir / f"{item['id']}.ndjson").open("a", encoding="utf-8")
                     for raw in res:
+                        stream.write(raw.decode("utf-8", "replace"))
                         for line in raw.decode("utf-8", "replace").splitlines():
                             line = line.strip()
                             if not line:
@@ -130,6 +137,7 @@ def main() -> int:
                             if isinstance(usage, dict):
                                 tokens_in += int(usage.get("input", 0) or 0)
                                 tokens_out += int(usage.get("output", 0) or 0)
+                stream.close()
                 if asked is not None:
                     log(f"  #{item['id']}: the agent asked — answering and reading on")
                     route, payload = "/answer", {"thread": payload["thread"], "requestId": asked.get("requestId"),
@@ -138,6 +146,10 @@ def main() -> int:
                 break
         except Exception as failure:  # a dropped stream is a failed run, not a crash of the batch
             error = f"{type(failure).__name__}: {failure}"
+            try:
+                stream.close()
+            except UnboundLocalError:
+                pass
 
         seconds = round(time.time() - started)
         file_at = expect_file(project["path"], item["expect"])

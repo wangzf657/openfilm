@@ -242,10 +242,10 @@ const native = {
   revealPath: (path: string) => download(path),
   pickFolder: async () => null, // Studio falls back to its own picker (ui/src/lib/saved.ts)
   pickFiles: async () => [],
-  social: new Proxy({} as Record<string, (...args: never[]) => Promise<never>>, {
-    get: () => () => Promise.reject(new Error('Creator Studio is not part of the web edition this round (master plan 0.3)')),
-  }),
   capture: async () => null, // a reference goes without a picture (master plan 3.5)
+  /* no `social` and no `connectors` members: the desktop bridge then builds a host without them
+     (the same spread it uses for `library`), and Studio hides the creator and connector entries
+     (C1; the desktop's markers decide, upstream code unchanged) */
   appFocused: async () => !document.hidden,
   agents: {
     list: async () => roster,
@@ -253,13 +253,6 @@ const native = {
     onChange: (listener: Listener<unknown>) => rosterSignal.on(listener as never),
     refreshModels: async () => ({ ok: true }),
     copyReport: async () => ({ ok: true }),
-  },
-  connectors: {
-    list: async () => [],
-    connect: async () => ({ ok: false, error: 'connectors are not part of the web edition' }),
-    cancel: async () => ({}),
-    disconnect: async () => ({}),
-    onChange: (_listener: Listener<unknown>): Stop => () => {},
   },
   conversations: {
     list: async (projectId: string): Promise<HostConversationList> => {

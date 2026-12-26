@@ -18,4 +18,7 @@ Checked against on every upstream merge (the master plan's constraint 2, D11). P
 | W11 | `plugins/film/src/lib/export-jobs.ts:210-212`（revealExport） | 返回回答体 `Promise<{ file?: string }>`（原来 `void`） | 配合 W10；ExportTray 在 Web 下用这个文件位置触发下载（`manyConnections` 是桌面宿主的标记，垫片的宿主没有，media-queue 用同一判定） |
 | W12 | `plugins/cut/src/components/export/ExportTray.tsx:269-278`（完成后的「在文件夹中显示」按钮） | 非 `manyConnections`（Web）时：图标换 Download、文案用 `plugin.cut.assets.download`、点击改为经 `/api/plugins/web-host/download?path=…` 下载 | 同 W10；桌面路径一字未动 |
 
+| W13 | `shell/bridge.desktop.ts:675`（`social` 的拼装） | `...(native.social ? { social: {…} } : {})`——与 `library` 同一个样式 | Web 版的宿主没有 `social`，Studio 自己把创作者平台入口藏掉（C1；桌面不变） |
+| W14 | `ui/src/components/settings/SettingsModal.tsx:41`、`ui/src/components/library/LibraryTabs.tsx:50` | 设置导航的「账号」只在桌面宿主（`manyConnections`）出现，默认落「通用」；素材库的「连接器」页签只在 `openfilmNative.connectors` 存在时出现 | C1：账号与连接器入口在 Web 下只隐藏、不改函数体（总计划 D10）；垫片的宿主没有这两个成员，桌面标记自行决定 |
+
 Upstream files NOT changed (once planned, found unnecessary): `ui/src/shell/top-bar.tsx` (the "get the desktop app" hint's condition `!studioHost` already covers the web), `ui/src/lib/app-mode.ts` (`hasModes` covers it), `ui/src/i18n/index.ts` (the language default untouched this round; W0-2 will handle it), `packages/openfilm/studio/server/*` beyond W7 (the host API rides the plugin-server extension; D3 verified).

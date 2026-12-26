@@ -673,28 +673,32 @@ export const host: StudioHost = {
   ...(native.platform === 'win32' ? { tray } : {}),
   update,
   folders: { pick: native.pickFolder, pickFiles: native.pickFiles, pathOf: native.pathForFile },
-  social: {
-    bilibili: native.social.bilibili,
-    load: native.social.load,
-    save: native.social.save,
-    open: native.social.open,
-    authorizeExport: native.social.authorizeExport,
-    derive: native.social.derive,
-    cancelDerive: native.social.cancelDerive,
-    async fromExport(source) {
-      const approved = await native.social.authorizeExport(source);
-      if (!approved) throw new Error('Export unavailable');
-      const { openSocialExport } = await import('openfilm/studio-ui/lib/social-open.ts');
-      openSocialExport(approved);
+  /* the creator surfaces ride the app's social bridge (web-patches W13: a host without one — the
+     web edition — simply has no `social`, as with `library` above, and Studio hides its entries) */
+  ...(native.social ? {
+    social: {
+      bilibili: native.social.bilibili,
+      load: native.social.load,
+      save: native.social.save,
+      open: native.social.open,
+      authorizeExport: native.social.authorizeExport,
+      derive: native.social.derive,
+      cancelDerive: native.social.cancelDerive,
+      async fromExport(source) {
+        const approved = await native.social.authorizeExport(source);
+        if (!approved) throw new Error('Export unavailable');
+        const { openSocialExport } = await import('openfilm/studio-ui/lib/social-open.ts');
+        openSocialExport(approved);
+      },
+      recent: native.social.recent,
+      pickVideo: native.social.pickVideo,
+      inspect: native.social.inspect,
+      frame: native.social.frame,
+      dragVideo: native.social.dragVideo,
+      dragCover: native.social.dragCover,
+      reveal: native.revealPath,
     },
-    recent: native.social.recent,
-    pickVideo: native.social.pickVideo,
-    inspect: native.social.inspect,
-    frame: native.social.frame,
-    dragVideo: native.social.dragVideo,
-    dragCover: native.social.dragCover,
-    reveal: native.revealPath,
-  },
+  } : {}),
   tabs: native.tabs,
   useSkill: (skill) => { setChatOpen(true); skillPicked.set(skill); },
   skills: {

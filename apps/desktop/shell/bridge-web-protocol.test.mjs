@@ -92,13 +92,19 @@ test('the shim answers every openfilmNative member the desktop bridge calls', ()
        windows   — a browser page cannot open workbench windows
        web       — the built-in browser and its page-looker are not in the web edition (master plan 0.3)
        library   — the account's asset library (no accounts this round)
-       extension — the browser-extension bridge depends on Electron                     */
-  const absentOnPurpose = ['windows', 'web', 'library', 'extension'];
+       extension — the browser-extension bridge depends on Electron
+       social    — the creator platforms are not in the web edition (master plan 0.3)
+       connectors— MCP connectors are not (their management is the desktop's)           */
+  const absentOnPurpose = ['windows', 'web', 'library', 'extension', 'social', 'connectors'];
   const shim = shimMembers(readFileSync(join(HERE, 'bridge.web.ts'), 'utf8'));
   const missing = called.filter((name) => !shim.includes(name) && !absentOnPurpose.includes(name));
   assert.deepEqual(missing, [], 'members the shim lacks (add them to bridge.web.ts, or to absentOnPurpose with the reason)');
-  /* the allowlist stays honest: each of those must still be guarded in the desktop's own code */
+  /* the allowlist stays honest: a member may be absent only where the desktop never calls it bare —
+     it guards with truthiness (`native.x ?`, `if (native.x)`), reaches through it only with `?.` or
+     `!`, or merely passes the value through (`x: native.x`) */
   for (const name of absentOnPurpose) {
-    assert.match(desktop, new RegExp(`native\\.${name}\\s*[?!]`), `native.${name} is not guarded in bridge.desktop.ts — the shim needs it`);
+    assert.doesNotMatch(desktop, new RegExp(`native\\.${name}\\(`), `native.${name}() is called bare in bridge.desktop.ts — the shim needs it`);
+    assert.match(desktop, new RegExp(`native\\.${name}\\s*[?!]|if \\(native\\.${name}\\)|: native\\.${name}[,}]`),
+      `native.${name} has no guard or pass-through in bridge.desktop.ts — the shim needs it`);
   }
 });

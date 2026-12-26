@@ -38,7 +38,9 @@ type OwnSection = SettingsSection;
    Developer always, for its diagnostics). Read as it is shown: the app may give Studio its host after this module
    has run (a build split into several files) */
 const ownNav = (): Array<{ group: 'settings' | 'help'; sections: OwnSection[] }> => [
-  { group: 'settings', sections: ['account', 'general', ...(studioHost?.agents ? ['agents' as const] : []), 'models'] },
+  /* the account is the app's: a page without it (the web edition, `manyConnections` being the
+     desktop host's own marker) opens Settings on General instead (docs/web-patches.md W14) */
+  { group: 'settings', sections: [...(studioHost && (window as { openfilmHost?: { manyConnections?: true } }).openfilmHost?.manyConnections ? ['account' as const] : []), 'general', ...(studioHost?.agents ? ['agents' as const] : []), 'models'] },
   { group: 'help', sections: ['developer'] },
 ];
 
@@ -56,6 +58,9 @@ const SECTION_ICON: Record<OwnSection, React.ReactNode> = {
   models: <Boxes size={18} strokeWidth={1.75} />,
   developer: <SquareTerminal size={18} strokeWidth={1.75} />,
 };
+
+/** The section a bare open lands on: the account where the app has one, else General. */
+const homeSection = (): SettingsSection => (ownNav()[0].sections.includes('account') ? 'account' : 'general');
 
 /** Search only the groups offered by this host, which can be installed after this module loads. */
 const SECTION_WORDS: Record<OwnSection, string | string[]> = {
@@ -78,7 +83,7 @@ export interface SettingsModalProps {
 }
 
 /** Mount the requested page on the first paint. A closed dialog keeps no previous search or account page. */
-export function SettingsModal({ open, onClose, section = 'account' }: SettingsModalProps) {
+export function SettingsModal({ open, onClose, section = homeSection() }: SettingsModalProps) {
   return open ? <OpenSettings key={section} section={section} onClose={onClose} /> : null;
 }
 
