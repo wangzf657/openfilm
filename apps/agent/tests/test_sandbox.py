@@ -40,3 +40,10 @@ def test_upload_and_download_stay_inside(tmp_path):
     assert (tmp_path / "notes" / "a.txt").read_bytes() == b"hello"
     back = box.download_files(["/notes/a.txt"])
     assert back[0].content == b"hello"
+
+
+def test_the_openfilm_command_is_on_the_command_path(tmp_path):
+    # A1: the skills' commands read as written (`openfilm …`), so `openfilm --version` must run.
+    done = WorkspaceSandbox(str(tmp_path)).execute("openfilm --version")
+    assert done.exit_code == 0, done.output
+    assert done.output.strip() != ""

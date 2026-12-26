@@ -32,3 +32,32 @@
 ## 密钥
 
 按 2026-12-25 的决定只申请了智能体的模型。运行时正本在仓库根 `.env.local`（`.gitignore` 的 `.env*` 规则已忽略，`git check-ignore` 验证过不入库）。架构说明 3.3 的密钥表**在提交前必须保持不入库**（docs/superpowers/ 已加入 `.git/info/exclude`）。
+
+## 启动与配置（A1，2026-12-26 起）
+
+**一条命令启动**（仓库根）：
+
+```bash
+node apps/web-host/start.mjs
+```
+
+它依次做：环境检查（Node 22——不是 22 就自动找便携版重起，找不到才报错；ffmpeg/ffprobe 在 PATH；Chromium 已下载；`apps/agent/.venv` 在）→ 读仓库根 `.env.local` → 起 Python 智能体服务（127.0.0.1:8787，`OPENFILM_AGENT=app:openfilm`）→ 起 Studio（`advertise: true`，命令行靠 run.json 找到它写回合日志）→ 打开浏览器。Ctrl+C 先关 Studio，再结束 Python 服务进程树。端口被占时报出占用者。
+
+**密钥放哪**：仓库根 `.env.local`（`.gitignore` 的 `.env*` 规则已忽略，不入库）。必须有的三个变量：
+
+| 变量 | 内容 |
+| --- | --- |
+| `MODEL` | 模型名（OpenAI 兼容端点） |
+| `MODEL_BASE_URL` | 端点地址 |
+| `MODEL_KEY` | 端点密钥 |
+
+`AGENT_TOKEN` 可不写：缺了 `start.mjs` 自动生成随机值（只在本机内存里，宿主与 Python 服务共用）。其他服务商密钥（PEXELS_API_KEY 等）也写在这，Studio 的插件按环境变量名取。密钥的值不写进任何文档。
+
+**端口怎么改**：环境变量 `OPENFILM_STUDIO_PORT`（默认 4747）、`OPENFILM_AGENT_PORT`（默认 8787）。`OPENFILM_NO_OPEN=1` 只打印地址不开浏览器；`OPENFILM_NODE22` 指定便携 Node 22 的 node.exe。
+
+**Windows 的三个坑**（02-facts 第 14 条）：
+
+1. **Node 22**：Node 24 的 libuv 在 Windows 上 `fs.watch` 路径直接崩（`Assertion failed: !_wcsnicmp`）。`start.mjs` 会自动找 `.dev/node22` 或 `D:\workspace\ai\tools\node22` 下的便携版重起；都没有就报错退出。
+2. **Git Bash**：智能体沙箱挑 bash 时按 OPENFILM_GIT_BASH → 常见 Git 安装位置 → PATH 里非 System32/WindowsApps 的 bash 的顺序选，不会落到 WSL 的 bash。人手动跑命令时也建议 Git Bash（`shutil.which('bash')` 会命中 WSL）。
+3. **`editorDir` 要绝对路径**：`start.mjs` 已按绝对路径传（相对路径下 Studio 的资源前缀检查必 404，`join` 产生反斜杠与正斜杠混用）。
+

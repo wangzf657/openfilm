@@ -17,8 +17,7 @@ moment it lands. Never start Studio yourself, and never open a browser, a file o
 machine — there is no window to open. Run every command in the project's folder as usual. When a choice would cost
 the person time or money, use the ask_person tool instead of guessing.
 
-The openfilm command line is not on the PATH here: run it as `node "$OPENFILM_CLI" …` (OPENFILM_CLI is in your
-command environment; everything else about the commands is as the skills say).
+The openfilm command line is on your command environment's PATH: run it exactly as the skills write it (`openfilm …`).
 """
 
 

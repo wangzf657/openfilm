@@ -31,3 +31,6 @@ packages/openfilm/plugins/
 
 # Python bytecode
 __pycache__/
+
+# the migration plans stay out of the repo (architecture notes 3.3 keeps local-only material)
+docs/superpowers/

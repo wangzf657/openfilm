@@ -22,6 +22,11 @@ _GIT_BASH_CANDIDATES = (
     r"D:\Program Files (x86)\Git\bin\bash.exe",
 )
 
+# The openfilm command the skills tell the agent to run: its launchers live in web-host's .bin
+# (web-host depends on the openfilm workspace package). On the PATH, the commands read as the
+# skills write them (`openfilm …`), with no wrapper variable to explain.
+_CLI_BIN = Path(__file__).resolve().parents[2] / "web-host" / "node_modules" / ".bin"
+
 
 def _shell() -> list[str]:
     override = os.environ.get("OPENFILM_GIT_BASH")
@@ -70,6 +75,9 @@ class WorkspaceSandbox(BaseSandbox):
         env = {name: os.environ[name] for name in keep if name in os.environ}
         env |= {k: v for k, v in os.environ.items() if k.startswith("OPENFILM_")}
         env["CI"] = "1"  # commands never wait on a keyboard
+        # the openfilm command first (the service's own PATH comes second)
+        if _CLI_BIN.is_dir():
+            env["PATH"] = f"{_CLI_BIN}{os.pathsep}{env.get('PATH', '')}"
         env |= self.extra_env
         return env
 
