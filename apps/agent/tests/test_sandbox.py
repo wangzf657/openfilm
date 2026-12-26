@@ -80,3 +80,16 @@ def test_the_file_tools_read_through_python3(tmp_path):
     said = box.read("/note.txt")
     assert said.error is None, said.error
     assert said.file_data and "hello" in said.file_data["content"]
+
+
+def test_a_git_bash_absolute_path_names_the_same_file_inside_the_project(tmp_path):
+    # the shell takes /d/… (Git Bash converts it); the file tools must take it too, inside the project
+    box = WorkspaceSandbox(str(tmp_path))
+    (tmp_path / "film.html").write_text("<!doctype html>", encoding="utf-8")
+    drive = str(tmp_path)[:2].lower()  # e.g. 'd:'
+    msys = f"/{drive[0]}{tmp_path.as_posix()[2:]}/film.html"
+    assert box.real(msys) == (tmp_path / "film.html").resolve()
+    said = box.read(msys)
+    assert said.error is None and said.file_data and "<!doctype html>" in said.file_data["content"]
+    with pytest.raises(PermissionError):
+        box.real("/d/somewhere/else/film.html")

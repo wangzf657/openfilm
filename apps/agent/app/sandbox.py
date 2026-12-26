@@ -5,6 +5,7 @@ a command gets only the environment variables it needs — so the model key neve
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -78,10 +79,22 @@ class WorkspaceSandbox(BaseSandbox):
         return f"workspace:{self.root}"
 
     def real(self, path: str) -> Path:
-        """A /x in the tools is x from the project root; the project's real absolute path is
-        taken too, and anything outside is refused."""
+        """A /x in the tools is x from the project root; the project's real absolute path is taken
+        too, and so is the same place in Git Bash's spelling (/d/… for D:/…): the shell executes take
+        it that way, so the file tools take it too — but only when it lands inside the project.
+        Anything outside is refused."""
         given = Path(path)
         real = given if str(given).startswith(str(self.root)) else self.root / given.as_posix().lstrip("/")
+        # Git Bash's drive spelling (/d/…): the tools and the shell then agree on the same files.
+        # It names a real place, so it is accepted only into the project; a drive-looking path that
+        # lands outside is refused, not read as a virtual folder (2026-12-26: an agent lost itself
+        # switching between the two spellings).
+        m = re.match(r"^/([a-zA-Z])/(.+)$", given.as_posix())
+        if m:
+            there = Path(f"{m.group(1).upper()}:/{m.group(2)}").resolve()
+            if there != self.root and self.root not in there.parents:
+                raise PermissionError(f"{path} is outside the project")
+            return there
         real = real.resolve()
         if real != self.root and self.root not in real.parents:
             raise PermissionError(f"{path} is outside the project")
