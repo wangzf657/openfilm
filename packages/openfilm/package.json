@@ -31,7 +31,6 @@
     "./problems": "./src/problems.mjs",
     "./node-program": "./src/node-program.mjs",
     "./plugins": "./src/plugins.mjs",
-    "./connectors": "./src/connector-list.mjs",
     "./user-config": "./src/user-config.mjs",
     "./skills": "./src/skills.mjs",
     "./skills-cli": "./src/skills-cli.mjs",
@@ -113,7 +112,8 @@
     "./testing/actions": "./src/actions.mjs",
     "./testing/fake-community": "./studio/fake-community.mjs",
     "./testing/show-workbench": "./studio/show-workbench.mjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./connectors": "./src/connector-list.mjs"
   },
   "files": [
     "README.md",

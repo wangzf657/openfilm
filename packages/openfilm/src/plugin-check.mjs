@@ -19,7 +19,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { checkJson } from './json-schema.mjs';
-import { packageOf } from './local-connector.mjs';
+import { packageOf } from './package-of.mjs';
 import { readManifest, readMcpServers } from './plugin-manifest.mjs';
 import { atLeast, isName, isVersion } from './plugin-rules.mjs';
 import { serviceOf } from './service-manifest.mjs';

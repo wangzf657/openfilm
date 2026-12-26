@@ -23,4 +23,6 @@ Checked against on every upstream merge (the master plan's constraint 2, D11). P
 
 | W15 | `ui/src/i18n/index.ts`（语言表与默认）、`chat/src/i18n/index.ts`（同）、以及各处按五语言的记录（i18n/social-*、lib/scene-cards、stock-chosen、library-*、whats-new 等，详见 B3 提交） | 语言表只留 en 与 zh-CN；取不到浏览器语言时默认 `zh-CN`；写死五语言的数组、五元组与 `lang === 'ja'` 分支改为两语言；三个只对单一语言存在的场景卡（nengajo/年賀状、seollal/설날、reyes-magos）整卡移除 | W0-2（B3）：Web 版只发中文与英文；桌面版语言不变（这两张语言表本来就是上游的子集）。`en.ts`/`zh-CN.ts` 是回退源，一字未动；测试同步改为两语言断言 |
 
+| W16 | `bin/openfilm.mjs`（`mcp` 子命令与会话连接器命令线）、`src/plugin-check.mjs:22`（`packageOf` 的出处）、`src/package-of.mjs`（新，自 local-connector 抽出） | `openfilm mcp`（给其他智能体的 stdio 服务）与 `openfilm <connector> <tool>`（会话连接器命令）删除，`OWN` 列表去 `mcp`；plugin-check 改从 `package-of.mjs` 读 `packageOf` | W0-5（B6）。connector-list/local-connector **保留**（内核 server.mjs 读 connectorId、plugins/skills 读 localOf——核心清单读取路径，X16）；desktop 的 local-connectors 测试（依赖 connector-cli）随之删除；连接器设置入口照 C1 只藏不删 |
+
 Upstream files NOT changed (once planned, found unnecessary): `ui/src/shell/top-bar.tsx` (the "get the desktop app" hint's condition `!studioHost` already covers the web), `ui/src/lib/app-mode.ts` (`hasModes` covers it), `packages/openfilm/studio/server/*` beyond W7 (the host API rides the plugin-server extension; D3 verified).

@@ -1,7 +1,7 @@
 /**
  * The connectors on this computer (internal/plugin-spec.md §16.4): an app's own MCP server, a program run here over
  * stdio (Blender's, DaVinci Resolve's), behind the same door as a remote one (connectors.mjs), so an agent's
- * `openfilm <connector> <tool>` (openfilm/src/connector-cli.mjs) reaches either the same way.
+ * `openfilm <connector> <tool>` reaches the same way.
  *
  * `findApp`: where the app is and whether it serves (its version, the programs its server runs on), from what its
  * plugin says (openfilm/src/local-connector.mjs), and the program's command as it will run: its own, or the npm

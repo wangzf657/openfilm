@@ -15,3 +15,8 @@ apps/desktop/CHANGELOG.md 3.6
 .github/workflows/desktop.yml 3.6
 .github/workflows/release.yml 3.6
 .github/workflows/agents.yml 3.6
+packages/openfilm/src/mcp-server.mjs 3.4
+packages/openfilm/src/connector-cli.mjs 3.4
+packages/openfilm/src/connector-cli.test.mjs 3.4
+apps/desktop/src/local-connectors.test.mjs 3.4
+e2e/src/actions.test.mjs 3.4

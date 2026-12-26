@@ -90,11 +90,9 @@ if (RAW.length === 0) {
   const { systemPrompt } = await import('../src/system-prompt.mjs');
   const { projectAround } = await import('../src/project-folder.mjs');
   const where = IN_APP ? 'app' : 'terminal';
-  /* and the connectors this session has, each a command (src/connector-cli.mjs) */
-  const connectors = (await import('../src/connector-cli.mjs')).connectorsLine('openfilm');
   /* the skills given here, as the desktop app tells its agents them: the project around's own too; then where a skill
      the person asks for goes (src/skills.mjs mineLine) */
-  console.log(asRun(`${systemPrompt(where)}\n${promptSkills({ project: projectAround(process.cwd()) })}\n${mineLine(mySkillsDir())}\n${connectors ? `\n${connectors}\n` : ''}`, RUN).trimEnd());
+  console.log(asRun(`${systemPrompt(where)}\n${promptSkills({ project: projectAround(process.cwd()) })}\n${mineLine(mySkillsDir())}`, RUN).trimEnd());
   process.exit(0);
 }
 if (RAW.length === 1 && (RAW[0] === '--version' || RAW[0] === '-v')) {
@@ -105,11 +103,11 @@ if (RAW.length === 1 && (RAW[0] === '--version' || RAW[0] === '-v')) {
 /* not again in a command a plugin's runs (OPENFILM_PLUGIN): the `openfilm` that ran the plugin has said it */
 if (RAW[0] !== 'update' && !process.env.OPENFILM_PLUGIN) await updateNotice(RAW[0] === 'open');
 /* the words that are OpenFilm's own; any other is a plugin's: one of its actions (src/action-cli.mjs: the film's look and
-   render, the media's get, Cut's add…), else a connector of this session (src/connector-cli.mjs), else a command a
-   plugin someone made brings (src/plugin-commands.mjs), every word after its name its own */
-const OWN = ['open', 'skills', 'skill', 'publish', 'update', 'doctor', 'mcp', 'actions'];
+   render, the media's get, Cut's add…), else a command a plugin someone made brings (src/plugin-commands.mjs), every
+   word after its name its own */
+const OWN = ['open', 'skills', 'skill', 'publish', 'update', 'doctor', 'actions'];
 const ofPlugin = RAW[0] && !RAW[0].startsWith('-') && !OWN.includes(RAW[0])
-  ? await (await import('../src/action-cli.mjs')).runActionCommand(RAW, RUN) ?? await (await import('../src/connector-cli.mjs')).runConnectorCommand(RAW, RUN)
+  ? await (await import('../src/action-cli.mjs')).runActionCommand(RAW, RUN)
     ?? await (await import('../src/plugin-commands.mjs')).runPluginCommand(RAW, RUN)
   : null;
 /* the help with the actions there are now that have a word of their own (src/action-cli.mjs actionUsage) */
@@ -118,9 +116,6 @@ if (ofPlugin != null) {
   /* the process ends by itself, as after the other commands: process.exit() here, after the answer is printed,
      aborts Node 24.17 on Windows (`Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`, exit status 127) */
   process.exitCode = ofPlugin;
-} else if (RAW[0] === 'mcp') {
-  /* the actions of the plugins on as an agent's tools, over standard input and output (src/mcp-server.mjs) */
-  await (await import('../src/mcp-server.mjs')).serveMcp({ run: RUN });
 } else if (RAW[0] === 'actions') {
   for (const line of await (await import('../src/action-cli.mjs')).actionsList(RUN)) console.log(line);
 } else if (RAW[0] === 'publish') {

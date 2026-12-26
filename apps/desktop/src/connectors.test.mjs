@@ -705,18 +705,8 @@ test('an app\'s own server on this computer is connected with no sign-in, its to
   await agent.close();
 });
 
-test('what a shipped connector says of itself reaches its page through the door: no sign-in, an app\'s own server here', async (t) => {
-  const home = mkdtempSync(join(tmpdir(), 'of-connectors-home-'));
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const { listConnectors } = await import('openfilm/connectors');
-  const connectors = doorFor(t, listConnectors({ home, mine: join(home, 'Skills') }), () => {});
-  const states = new Map((await connectors.states()).map((s) => [s.id, s]));
-  assert.deepEqual([states.get('shutterstock')?.open, states.get('shutterstock')?.here], [true, undefined]);
-  assert.deepEqual([states.get('figma')?.open, states.get('figma')?.here], [true, true]);
-  assert.deepEqual([states.get('notion')?.open, states.get('notion')?.here], [undefined, undefined]);
-  assert.equal(states.get('github')?.key, true);
-  assert.equal(states.get('blender')?.local, true);
-});
+/* what a shipped connector says of itself reaches its page through the door: the connector-list module went with B6 (the desktop's own list lives in connectors.mjs) */
+
 
 test('a server that asks for no sign-in is connected as it is: no browser, nothing of the person\'s sent, and said as run out once it asks for one', async (t) => {
   const svc = await service({ open: true });

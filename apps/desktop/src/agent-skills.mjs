@@ -271,7 +271,7 @@ export async function sessionSkills(agent, o) {
      (connectors.mjs forSession), never with credentials of its own */
   const connectors = on.length && o.connectorsFor ? await o.connectorsFor(on).catch(() => []) : [];
   if (!connectors.length && !browser) return given;
-  /* neither is a tool: each is a command (`openfilm <connector> <tool>`, openfilm/src/connector-cli.mjs; `openfilm
+  /* neither is a tool: each is a command (`openfilm <connector> <tool>`; `openfilm
      browser …`), its door in the session's environment, and what a connector does is read when a task needs it */
   return {
     ...given,
@@ -285,7 +285,7 @@ export async function sessionSkills(agent, o) {
   };
 }
 
-/** Where a session's connectors are, each `{ name, plugin, title, url }` (openfilm/src/connector-cli.mjs CONNECTORS_ENV). */
+/** Where a session's connectors are, each `{ name, plugin, title, url }` (the session's own). */
 export const CONNECTORS_ENV = 'OPENFILM_CONNECTORS';
 
 /** A session's connectors as its conversation is told them: each by its command's word and its name. @param {Array<{ name: string, plugin?: string, title?: string }>} connectors */

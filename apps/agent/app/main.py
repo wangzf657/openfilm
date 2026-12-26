@@ -130,7 +130,7 @@ def _resume_value(answer: Answer) -> Any:
         for key, value in answer.answers.items():
             text = value.get("text") if isinstance(value, dict) else value
             said.append(f"{key}: {text}")
-        return {"type": "respond", "message": "\n".join(said)}
+        return {"decisions": [{"type": "respond", "message": "\n".join(said)}]}
     return ""
 
 
