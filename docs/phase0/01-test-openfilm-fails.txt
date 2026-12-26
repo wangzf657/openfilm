@@ -1,3 +1,0 @@
-not ok 389 - HDR footage is turned into SDR as the browser shows it before its grade, unless its grade takes HDR itself
-not ok 529 - a home message can mix uploads and links to files and folders, in the order chosen
-not ok 662 - the pictures of HDR footage are what the film plays it as

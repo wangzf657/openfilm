@@ -1,7 +1,7 @@
 /**
- * The web edition's one command (docs/superpowers phase-1 plan A1): checks the environment, starts the Python agent
- * service, starts Studio the way the desktop does and opens the page. Ctrl+C closes Studio first, then the Python
- * service's whole process tree.
+ * The web edition's one command: checks the environment, starts the Python agent service, starts Studio the way the
+ * desktop does and opens the page. Ctrl+C closes Studio first, then the Python service's whole process tree.
+ * What it needs is in the repository's README (启动).
  *
  * Usage: `node start.mjs` (see `--help`). Environment: OPENFILM_STUDIO_PORT (4747), OPENFILM_AGENT_PORT
  * (8787), OPENFILM_NO_OPEN=1 (print the address, do not open a browser), OPENFILM_NODE22 (a Node 22 node.exe, or
@@ -40,7 +40,7 @@ const die = (text) => { console.error(`[start] ${text}`); process.exit(1); };
 
 if (process.argv.includes('--help')) {
   console.log(`用法：node start.mjs [--smoke]
-  --smoke   起服务后跑一次“做一片”冒烟（bench/smoke-turn.mjs），结束收掉所有服务；
+  --smoke   起服务后跑一次“做一片”冒烟（e2e/web-host/smoke-turn.mjs），结束收掉所有服务；
             冒烟自己起的另一个 Studio 会收掉，结束后还有本次起的进程在跑就判不过
   环境变量：OPENFILM_STUDIO_PORT（默认 4747）、OPENFILM_AGENT_PORT（默认 8787）、
             OPENFILM_NO_OPEN=1（只打印地址不开浏览器）、OPENFILM_NODE22（Node 22 的 node.exe 或它所在的目录）
@@ -51,7 +51,7 @@ if (process.argv.includes('--help')) {
 /* ── .env.local: the values are never printed ─────────────────────────────────── */
 function loadEnvFile() {
   const file = join(ROOT, '.env.local');
-  if (!existsSync(file)) die(`缺 ${file}：新建一个，至少写 MODEL、MODEL_BASE_URL、MODEL_KEY 三行（见 docs/phase0/01-baseline.zh-CN.md 的“启动与配置”）`);
+  if (!existsSync(file)) die(`缺 ${file}：新建一个，至少写 MODEL、MODEL_BASE_URL、MODEL_KEY 三行（见仓库根 README 的“启动”）`);
   const read = {};
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/.exec(line.trim());
@@ -300,7 +300,7 @@ process.on('uncaughtException', (e) => { console.error(e); void close(); });
 
 /* the smoke (A4): one command — start everything, make a film through the agent, collect */
 if (SMOKE) {
-  const { smoke } = await import('../../bench/smoke-turn.mjs');
+  const { smoke } = await import('../../e2e/web-host/smoke-turn.mjs');
   try {
     const said = await smoke({ address });
     exitStatus = said.ok ? 0 : 1;

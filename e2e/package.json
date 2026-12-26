@@ -2,9 +2,10 @@
   "name": "@openfilm/e2e",
   "private": true,
   "type": "module",
-  "description": "OpenFilm's own tests as it comes: Studio with the plugins it ships with (packages/openfilm's own tests hold Studio alone; each plugin's, the plugin).",
+  "description": "OpenFilm's own tests as it comes: Studio with the plugins it ships with (packages/openfilm's own tests hold Studio alone; each plugin's, the plugin). web-host/ holds the web edition's end-to-end scripts (the make-a-film smoke, the walkthrough): each needs a running stack and a model key, so no test command names them.",
   "scripts": {
-    "test": "node --test --test-concurrency=1 --test-timeout=600000 src/*.test.mjs src/color/*.test.mjs studio/server/*.test.mjs studio/*.test.mjs"
+    "test": "node --test --test-concurrency=1 --test-timeout=600000 src/*.test.mjs src/color/*.test.mjs studio/server/*.test.mjs studio/*.test.mjs",
+    "smoke": "node ../apps/web-host/start.mjs --smoke"
   },
   "devDependencies": {
     "@openfilm/canvas": "workspace:*",

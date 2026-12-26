@@ -1,15 +1,15 @@
 /**
- * The make-a-film smoke (docs/superpowers phase-0 task 5, upgraded by phase-1 A4): the agent must go
- * through OpenFilm's own chain — read the film skill, build film.html, render — not ffmpeg-cut the
- * footage. One function, used two ways:
- *   - `node bench/smoke-turn.mjs <address-with-key> <openfilm-home>` against a running host;
+ * The make-a-film smoke (docs/phase0/05-turn.zh-CN.md): the agent must go through OpenFilm's own
+ * chain — read the film skill, build film.html, render — not ffmpeg-cut the footage. One function,
+ * used two ways:
+ *   - `node e2e/web-host/smoke-turn.mjs <address-with-key> <openfilm-home>` against a running host;
  *   - `node apps/web-host/start.mjs --smoke`, which starts everything, runs this, and collects.
  *
  * Steps:
  *   1. make a project (Studio API) and put an ffmpeg-made clip into its assets/;
  *   2. send one line to the Python agent over the plugin route /api/plugins/web-host/turns;
- *   3. record the event stream line by line (docs/phase0/05-turn.ndjson), assert the openfilm commands,
- *      the done, and the exported film;
+ *   3. record the event stream line by line (.dev/smoke/turn.ndjson, local: not kept in the repository),
+ *      assert the openfilm commands, the done, and the exported film;
  *   4. run the film skill's own check (`openfilm film look`) in the project and require it green.
  * Environment: SMOKE_PROMPT, SMOKE_WAIT_MS (default 10 min — a render takes a while).
  */
@@ -20,13 +20,13 @@ import { join, resolve } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
+const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..', '..');
 /** the openfilm command, as a node entry (works without a shell) */
 const CLI = join(ROOT, 'apps', 'web-host', 'node_modules', 'openfilm', 'bin', 'openfilm.mjs');
 /** An address carries the Studio's key: hidden wherever this file says or keeps one. */
 const hidden = (text) => text.replace(/key=[^&\s]+/g, 'key=<hidden>');
 
-export async function smoke({ address, home, say = (line) => console.log(`[smoke] ${line}`), outDir = 'docs/phase0', keepNdjson = true }) {
+export async function smoke({ address, home, say = (line) => console.log(`[smoke] ${line}`), outDir = join(ROOT, '.dev', 'smoke'), keepNdjson = true }) {
   const origin = new URL(address).origin;
   const key = new URL(address).searchParams.get('key');
   const api = async (path, init = {}) => {
@@ -86,7 +86,7 @@ export async function smoke({ address, home, say = (line) => console.log(`[smoke
       : { thread, requestId: asked.requestId, answers: { q1: { text: process.env.SMOKE_ANSWER ?? '好，继续吧。' } } };
     say(`→ answering the agent (${asked.permission ? 'permission' : 'question'}) and reading on`);
   }
-  if (keepNdjson) { writeFileSync(join(outDir, '05-turn.ndjson'), lines.join('\n') + '\n'); say('05-turn.ndjson written'); }
+  if (keepNdjson) { mkdirSync(outDir, { recursive: true }); writeFileSync(join(outDir, 'turn.ndjson'), lines.join('\n') + '\n'); say('turn.ndjson written'); }
 
   /* 4. the verdict: the commands the tools saw, the film, the skill's own check */
   const events = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
@@ -177,23 +177,25 @@ function postStream(url, headers, payload, until, onLine) {
   });
 }
 
-/* the CLI form (the phase-0 way: against a running host) */
+/* the CLI form (against a running host): what it says is kept beside its project, under .dev/ — a run's record is local, not a document */
 const [, , address, home] = process.argv;
 if (address && process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const said = await smoke({ address, home });
   const toolCalls = said.events.filter((e) => e.kind === 'tool_call');
-  const out = (name, text) => { writeFileSync(join('docs/phase0', name), text); console.log(`[smoke] ${name} written`); };
-  out('05-turn.zh-CN.md', [
-    '# 阶段 0 · 任务 5：浏览器对话做一片（自动化冒烟，A4 升级版）',
+  const outDir = join(ROOT, '.dev', 'smoke');
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(join(outDir, 'turn.md'), [
+    '# 做一片冒烟（一次运行）',
     '',
     `- 项目：${said.project.id}（${said.project.path}）`,
     `- 提示词：${said.prompt}`,
-    `- 事件：${said.lines.length} 行（05-turn.ndjson），工具调用 ${toolCalls.length} 次`,
+    `- 事件：${said.lines.length} 行（turn.ndjson），工具调用 ${toolCalls.length} 次`,
     `- openfilm 链：建片 ${said.built ? '✓' : '✗'}，render ${said.rendered ? '✓' : '✗'}，look ${said.looked ? '✓' : '✗'}`,
     `- 结束：${said.done ? 'done' : '无 done'}${said.error ? `；error: ${said.error.error}` : ''}`,
     `- 成片：${said.exportsList.join(', ') || '（无）'}`,
     `- 渲染检查（openfilm film look 0.5 3）：exit ${said.look?.code ?? '未跑'}`,
     '', '```', said.look?.tail ?? '(no look output)', '```', '',
   ].join('\n'));
+  console.log(`[smoke] ${join(outDir, 'turn.md')} written`);
   process.exit(said.ok ? 0 : 1);
 }

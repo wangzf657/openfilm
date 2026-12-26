@@ -80,7 +80,7 @@ GLM（glm-5.3-flash，思考关闭）做片冒烟的行为链：`openfilm skill 
 
 ## 17. 剩余待核实（B1 于 2026-12-26 回填两项，其余留对应任务）
 
-- ~~`rust/preview` 的使用方清点~~【已核】只有桌面主进程（hevc-native.mjs、flavor.mjs、deep-links.mjs）与内核 scripts 的 build-native-preview.mjs、preview-probe.mjs；Studio 服务、外壳、聊天、插件零引用（scripts/reach.mjs 底账 docs/phase1/w0-reach.txt）。随 B7/B8 删。
+- ~~`rust/preview` 的使用方清点~~【已核】只有桌面主进程（hevc-native.mjs、flavor.mjs、deep-links.mjs）与内核 scripts 的 build-native-preview.mjs、preview-probe.mjs；Studio 服务、外壳、聊天、插件零引用（`node scripts/reach.mjs` 的静态引用清点）。随 B7/B8 删。
 - ~~`packages/openfilm/scripts` 里除三个编译脚本外哪些还要~~【已核】保留清单与理由见架构说明 §6（build-grade.py、bundle-plugins、library-publish、library-vectors、plugin-boundary、发版与颜色基准脚本）；随 B8 删 build-native-preview.mjs、preview-probe.mjs。
 - 发布审计类三脚本（audit-public、check-pack、service-plugins）【已核】无 CI workflow 依赖；package.json 的 audit:public / check:pack 是发版用 npm scripts，保留。
 - 数字人、放映工作台在普通浏览器里的运行（A5 走查）。

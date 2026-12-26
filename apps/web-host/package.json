@@ -2,7 +2,7 @@
   "name": "@openfilm/web-host",
   "private": true,
   "type": "module",
-  "description": "OpenFilm's web host: it starts Studio (upstream as it is) and serves the page what the desktop main process did (docs/superpowers plans §3.1). lib/ holds the modules ported unchanged from the desktop, called by the plugins/web-host routes.",
+  "description": "OpenFilm's web host: it starts Studio (upstream as it is) and serves the page what the desktop main process did (the repository's README says how it fits). lib/ holds the modules ported unchanged from the desktop, called by the plugins/web-host routes.",
   "scripts": {
     "proto": "node proto.mjs",
     "start": "node start.mjs",
