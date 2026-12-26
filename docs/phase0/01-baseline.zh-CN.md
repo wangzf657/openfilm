@@ -61,3 +61,8 @@ node apps/web-host/start.mjs
 2. **Git Bash**：智能体沙箱挑 bash 时按 OPENFILM_GIT_BASH → 常见 Git 安装位置 → PATH 里非 System32/WindowsApps 的 bash 的顺序选，不会落到 WSL 的 bash。人手动跑命令时也建议 Git Bash（`shutil.which('bash')` 会命中 WSL）。
 3. **`editorDir` 要绝对路径**：`start.mjs` 已按绝对路径传（相对路径下 Studio 的资源前缀检查必 404，`join` 产生反斜杠与正斜杠混用）。
 
+**对照基准与 D1 的偏离**（A6，2026-12-26）：总计划 D1 定的对照基准是官方 Windows 安装包（README 指向
+openfilm.dev）。本机离线，装不上官方版；源码基准为上游提交 `156f9320`（openfilm 0.5.8，本分支的起点）。
+桌面版一侧的对照（A7 的桌面 20 条、A8 的桌面出帧）因此记为偏离：A7 用同一模型端点的多轮重复代替对照
+（见 06-eval.zh-CN.md 的说明），A8 只交浏览器一侧实测（07-preview.zh-CN.md）。带
+`--remote-debugging-port=9222` 的调试口没有可连对象（无安装包可起）；阶段 2 W4 有官方包时按本节补测。
