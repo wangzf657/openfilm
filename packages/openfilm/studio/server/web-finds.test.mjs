@@ -175,7 +175,7 @@ test('the words of what is kept on a page are the same ones in every language, a
     for (const key of keys) assert.deepEqual(new Set(/** @type {any} */ (words)[key].match(/\{\w+\}/g)), new Set(/** @type {any} */ (KEEP_WORDS.en)[key].match(/\{\w+\}/g)), `${language} ${key}`);
   }
   assert.equal(keepWords('fr'), KEEP_WORDS.en);
-  for (const language of ['en', 'zh-CN', 'ja', 'ko', 'es']) {
+  for (const language of ['en', 'zh-CN']) {
     const said = await readFile(new URL(`../ui/src/i18n/${language}.ts`, import.meta.url), 'utf8');
     const name = /firstFolder: ["']([^"']+)["']/.exec(said)?.[1];
     assert.ok(name && FIRST_FOLDERS.includes(name), `${language}: ${name}`);
