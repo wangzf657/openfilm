@@ -63,9 +63,11 @@ test('its card lists its facts, in the person\'s language (the film library\'s w
   const card = filmReference(layer).card!;
   assert.equal(card.title, 'Layer');
   assert.deepEqual(card.rows, [['Element', '<h1>'], ['Words', '“Open Film”'], ['Clip', 's3'], ['At', '0:15.4'], ['Box', 'x=600 y=300 w=700 h=120'], ['Source', 's3.html:42']]);
-  for (const [language, title, words] of [['zh-CN', '图层', '文字'], ['ja', 'レイヤー', 'テキスト'], ['ko', '레이어', '텍스트'], ['es', 'Capa', 'Texto']]) {
+  for (const [language, title, words] of [['zh-CN', '图层', '文字']]) {
     assert.deepEqual([lookup('plugin.film.references.title.layer', language as 'zh-CN'), lookup('plugin.film.references.words', language as 'zh-CN')], [title, words]);
   }
+  /* the two languages this edition says; anything else reads English (W15: the foreign tables left) */
+  assert.deepEqual([lookup('plugin.film.references.title.layer', 'ja'), lookup('plugin.film.references.words', 'ja')], ['Layer', 'Words']);
 });
 
 test('a subtitle line, or words picked in it: its span, words, language and number; another thing than a range of its span', () => {
