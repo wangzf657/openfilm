@@ -24,7 +24,7 @@ export function CoverSide({ title, caption, back, onClose, closeLabel, foot, chi
   const language = useLanguage();
   const [scrolled, setScrolled] = React.useState(false);
   /* the labels' column: as wide as the language's labels need, as the export center's */
-  const labelW = language === 'zh-CN' ? 48 : language === 'ja' || language === 'ko' ? 60 : 72;
+  const labelW = language === 'zh-CN' ? 48 : 72;
   return (
     /* the edit's inspector, as the stage knows one: a press in it keeps the layer picked (its words typed into, its
        colors picked), Tab goes between its fields and the arrows stay in them */

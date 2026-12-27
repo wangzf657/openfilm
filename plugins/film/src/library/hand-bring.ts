@@ -4,7 +4,7 @@
  * is tried is what goes in: words in a box that hugs them, a sticker at a size it reads, a picture in its own shape.
  */
 import {
-  BUILT_IN, TEXT_COMPONENT, builtInItem, currentLanguage, factsOfProbe, libraryBox, mediaFetch, pageUrl, prepareLibraryItem, project, sampleWords, savedSources, titleInFilm,
+  BUILT_IN, TEXT_COMPONENT, builtInItem, factsOfProbe, libraryBox, mediaFetch, pageUrl, prepareLibraryItem, project, sampleWords, savedSources, titleInFilm,
   type HandNo, type HandThing, type LibraryItem, type SavedGroupClip, type SavedTaken,
 } from 'openfilm/studio';
 import { overCaptions } from '../../lib/placed-group.mjs';
@@ -118,7 +118,7 @@ export async function bring(thing: HandThing, { projectId, stage, captions, tria
     if (!line) throw new NotBrought('not-here');
     const got = await take(`${BUILT_IN}/${TEXT_COMPONENT}`);
     if (!('clip' in got)) throw new NotBrought('not-here');
-    const said = own?.trim() || sampleWords(currentLanguage());
+    const said = own?.trim() || sampleWords();
     /* a style with a shape of its own (a title is taller) has that, else the line's */
     const shape = boxFor(style.w ? style : line);
     const { box, vars: look } = shape ? await hugText(pageUrl(line), shape, stage, vars, said) : { box: shape, vars };

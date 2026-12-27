@@ -118,6 +118,8 @@ const definition = {
   /* it takes no key, so none goes anywhere */
   key: { hosts: [] },
   keysUrl: '',
+  /* local Windows voices take no account, so there is no page to top one up at */
+  billingUrl: '',
   verbs: ['voice', 'tts'],
   keyless: true,
   async run(verb, args) {

@@ -1853,7 +1853,7 @@ export function ExportCenter(props: ExportCenterProps) {
       : dest === 'nle' ? (nleApp === 'draft' ? tApp('plugin.cut.exportCenter.nleDraftTitle') : `${NLE_APPS[nleApp].name} · ${NLE_APPS[nleApp].format === 'otio' ? '.otio' : NLE_APPS[nleApp].format.toUpperCase()}`)
         : tApp(`plugin.cut.exportCenter.destHint.${dest}`);
   /* the labels' column: as wide as the language's labels need, the same in every section */
-  const labelW = language === 'zh-CN' ? 60 : language === 'ja' || language === 'ko' ? 72 : 84;
+  const labelW = language === 'zh-CN' ? 60 : 84;
   const peeked = coverPeek ? props.covers?.list.find((c) => c.folder === coverPeek) ?? null : null;
 
   return createPortal(

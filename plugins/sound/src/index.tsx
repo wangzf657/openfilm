@@ -4,7 +4,8 @@ import type { CutState, cut } from 'openfilm/workbench/cut';
 import { SoundPanel } from './Panel';
 
 addPluginWords('sound', import.meta.glob('../i18n/*.json', { eager: true, import: 'default' }));
-const languages = ['en', 'zh-CN', 'ja', 'ko', 'es'] as const;
+/* this edition says Chinese and English (W15) */
+const languages = ['en', 'zh-CN'] as const;
 
 export function register(plugin: string, editor: typeof cut) {
   editor.inspector.add({

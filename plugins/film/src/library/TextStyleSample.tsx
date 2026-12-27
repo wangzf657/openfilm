@@ -96,8 +96,8 @@ function StyledWords({ vars, words, style }: { vars?: Readonly<Record<string, st
  * otherwise where asked (`posed`). Fills its parent.
  * On a picture (`on`) it is seen as captions are: along its foot, as large as they are read there.
  */
-export function TextStyleSample({ vars, lang, moving, playing, posed = false, words = sampleWords(lang), on }: {
-  vars?: Record<string, string> | undefined; lang: Language; moving?: Record<string, string> | undefined; playing?: boolean;
+export function TextStyleSample({ vars, moving, playing, posed = false, words = sampleWords(), on }: {
+  vars?: Record<string, string> | undefined; lang?: Language; moving?: Record<string, string> | undefined; playing?: boolean;
   posed?: boolean;
   /** what it says (the style's sample words by default) */
   words?: string;
