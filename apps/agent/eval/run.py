@@ -5,7 +5,7 @@ expected file is in the project, `openfilm film look` is green on it, and an ope
 through the tool calls. Results: docs/phase0/06-eval.csv, events per prompt under .dev/eval/.
 
 Usage: have the web host running (its address with key on the command line), then
-    python eval/run.py "http://127.0.0.1:4848/open?key=…" [--only 1,2,3]
+    python eval/run.py "http://127.0.0.1:4848/open?key=…" [--only 1,2,3] [--round 终版]
 """
 from __future__ import annotations
 
@@ -52,6 +52,7 @@ def main() -> int:
 
     address = sys.argv[1] if len(sys.argv) > 1 else ""
     only = {int(x) for x in sys.argv[sys.argv.index("--only") + 1].split(",")} if "--only" in sys.argv else None
+    round_label = sys.argv[sys.argv.index("--round") + 1] if "--round" in sys.argv else "终版"
     if not address:
         log("usage: python eval/run.py <address-with-key> [--only 1,2]")
         return 2
@@ -106,7 +107,8 @@ def main() -> int:
         tool_blob = []
         done_seen = False
         error = None
-        route, payload = "/turns", {"project": project["path"], "thread": f"eval-{uuid.uuid4().hex[:8]}", "text": item["prompt"]}
+        turn_id = f"eval-{item['id']}-{tag}"
+        route, payload = "/turns", {"project": project["path"], "thread": f"eval-{uuid.uuid4().hex[:8]}", "text": item["prompt"], "turn": turn_id}
         deadline = started + WAIT_S
         try:
             while time.time() < deadline:
@@ -147,7 +149,7 @@ def main() -> int:
                 stream.close()
                 if ask_id is not None:
                     log(f"  #{item['id']}: the agent asked — answering and reading on")
-                    body = {"thread": payload["thread"], "requestId": ask_id}
+                    body = {"thread": payload["thread"], "requestId": ask_id, "turn": turn_id}
                     if ask_is_permission:
                         body["permission"] = "allow"
                     else:
@@ -163,6 +165,18 @@ def main() -> int:
                 pass
 
         seconds = round(time.time() - started)
+        # the turn's model calls, aggregated from the .model.jsonl the service wrote for this turn
+        # (a `call` line per model response: {"kind":"call","in":…,"out":…}); no file → 0 (未采集)
+        model_log_file = Path(project["path"], ".openfilm", "logs", f"{turn_id}.model.jsonl")
+        if model_log_file.exists():
+            for line in model_log_file.read_text(encoding="utf-8").splitlines():
+                try:
+                    said = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if said.get("kind") == "call":
+                    tokens_in += int(said.get("in", 0) or 0)
+                    tokens_out += int(said.get("out", 0) or 0)
         file_at = expect_file(project["path"], item["expect"])
         through_openfilm = bool(re.search(r"openfilm|film\.html", " ".join(tool_blob)))
         # `openfilm film look` reads a film page; a prompt that wants an export, a subtitle file or a
@@ -170,15 +184,15 @@ def main() -> int:
         wants_film = "film.html" in item["expect"]
         look = (film_look(project["path"], file_at) if file_at.endswith(".html") else film_look(project["path"])) if (wants_film and file_at) else (0 if not wants_film else 1)
         ok = done_seen and not error and bool(file_at) and (not wants_film or look == 0) and through_openfilm
-        rows.append({"id": item["id"], "kind": item["kind"], "ok": int(ok), "seconds": seconds,
+        rows.append({"id": item["id"], "round": round_label, "kind": item["kind"], "ok": int(ok), "seconds": seconds,
                      "tokens_in": tokens_in, "tokens_out": tokens_out, "file": file_at or "",
                      "look": look, "error": error or ""})
-        log(f"#{item['id']}: {'OK' if ok else 'FAIL'} in {seconds}s (file {bool(file_at)}, look {look}, done {done_seen}, error {error or 'none'})")
+        log(f"#{item['id']}: {'OK' if ok else 'FAIL'} in {seconds}s (file {bool(file_at)}, look {look}, done {done_seen}, tokens {tokens_in}/{tokens_out}, error {error or 'none'})")
 
     out = Path(REPO, "docs", "phase0", "06-eval.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["id", "kind", "ok", "seconds", "tokens_in", "tokens_out", "file", "look", "error"])
+        writer = csv.DictWriter(handle, fieldnames=["id", "round", "kind", "ok", "seconds", "tokens_in", "tokens_out", "file", "look", "error"])
         writer.writeheader()
         writer.writerows(rows)
     passed = sum(r["ok"] for r in rows)
