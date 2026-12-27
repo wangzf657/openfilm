@@ -56,3 +56,5 @@ apps/desktop/src/tray-black.png 3.5
 apps/desktop/src/tray-white.png 3.5
 apps/desktop/src/web-recorder.html 3.5
 e2e/studio/extension.test.mjs 3.5
+plugins/browser/ 3.7
+plugins/film/scripts/bench-six-hdr.mjs 3.6

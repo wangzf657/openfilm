@@ -38,3 +38,24 @@
 上表 1–9 的对应断言；第 10 项（get.mjs）随第一批一起做并登记 W18。另有 `plugins/browser`、
 `packages/openfilm/rust/preview/`（22 个文件）随批删，`apps/desktop/scripts/bench-hevc.mjs` 随 B7 第一步。
 每批后走查 Studio「获取」「配音」界面与 `openfilm plugins` 列表。
+
+## 改判（2026-12-27 评审）：不按「留 42 删 132」名单，改按标准——只有桌面端能用的插件删
+
+评审人的标准逐插件核过一遍（2026-12-27，方法：`openfilmDesktop.` 与 electron 引用扫描、
+`OPENFILM_*` 门环境变量扫描、server/manifest 结构逐类看）：
+
+- **132 个候选里 131 个保留**：它们是外部服务的 MCP/HTTP 连接器与技能清单（plugin.json ＋ mcp.json），
+  跑在插件宿主进程（D3：Web 宿主同样跑）＋同一套 Studio 页面，没有一处依赖桌面主进程或
+  Electron——Web 版可用，按标准保留。原名单的批与第三类的清单同步随之不作（132 不删，
+  `plugins.test.mjs` 的 132 名清单等断言原样保留）。
+- **唯一删除：`plugins/browser`（7 个文件）**：它的全部动作走 `OPENFILM_BROWSER_DOOR`——那扇门只有
+  桌面主进程给智能体会话装（`apps/desktop` 的 browser-door.mjs，随 B7 删）；没有门时每个动作都如实答
+  「这里没有浏览器」。即：**只有桌面端能用，按标准删**。内核的 `openfilm/browser`（Playwright 浏览器
+  包）是另一回事，渲染管线与走查脚本在用，保留。
+- **随删：`plugins/film/scripts/bench-six-hdr.mjs`**：手动 HDR 基准脚本，要拉起
+  `apps/desktop/node_modules/electron/dist/electron.exe`（B7 批三删的依赖）＋ rust/preview（B7 批一删）。
+- 同步（批内完成，2026-12-27 实测 26＋34 例全绿）：`plugins.test.mjs` 的 browser 夹具改用 blender
+  （同为「未装 until got」语义），工作台顺序测试改为三个工作台（cut/canvas/avatar）排列；
+  `core-skills.test.mjs`、`e2e/src/skills.test.mjs` 的核心技能清单去掉 browser；
+  `scripts/audit-public.mjs` 白名单去掉四条指向已删文件的死条目。原计划第 10 项（`get.mjs` 的
+  RESUMABLE 表与 help 文案点名 fal/openrouter/volcengine/google）**不再需要**：这四个供应者按标准保留。
