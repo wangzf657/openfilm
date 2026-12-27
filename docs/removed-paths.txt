@@ -48,3 +48,10 @@ e2e/src/actions.test.mjs 3.4
 apps/desktop/chat/src/i18n/locales/ 3.4
 apps/desktop/src/connector-command-e2e.test.mjs 3.5
 apps/desktop/src/local-connectors.test.mjs 3.5
+apps/desktop/src/* 3.5
+apps/desktop/src/account/ 3.5
+apps/desktop/src/failed.html 3.5
+apps/desktop/src/installing.html 3.5
+apps/desktop/src/tray-black.png 3.5
+apps/desktop/src/tray-white.png 3.5
+apps/desktop/src/web-recorder.html 3.5

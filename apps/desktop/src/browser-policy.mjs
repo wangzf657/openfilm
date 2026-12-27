@@ -98,12 +98,12 @@ export function typedAddress(text, { search = searchAddress } = {}) {
   return search(typed);
 }
 
-/** A search for `query`, on the engine most networks reach. */
+/** A search for `query`, on the engine most networks reach. @param {string} query */
 export function searchAddress(query) {
   return `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
 }
 
-/** The site an address belongs to, as permissions are kept by: its origin (`https://example.com`), or null. */
+/** The site an address belongs to, as permissions are kept by: its origin (`https://example.com`), or null. @param {string} address */
 export function siteOf(address) {
   const url = parse(address);
   return url && LOADED.has(url.protocol) && url.hostname ? url.origin : null;
@@ -263,10 +263,10 @@ export function withBookmarkIcon(list, url, icon) {
  * @param {Uint8Array} b @param {string} [type]
  */
 export function iconSize(b, type = '') {
-  const at = (i) => b[i] ?? 0;
-  const be16 = (i) => (at(i) << 8) | at(i + 1);
-  const le16 = (i) => at(i) | (at(i + 1) << 8);
-  const be32 = (i) => ((at(i) << 24) >>> 0) + (at(i + 1) << 16) + (at(i + 2) << 8) + at(i + 3);
+  const at = (/** @type {number} */ i) => b[i] ?? 0;
+  const be16 = (/** @type {number} */ i) => (at(i) << 8) | at(i + 1);
+  const le16 = (/** @type {number} */ i) => at(i) | (at(i + 1) << 8);
+  const be32 = (/** @type {number} */ i) => ((at(i) << 24) >>> 0) + (at(i + 1) << 16) + (at(i + 2) << 8) + at(i + 3);
   /* PNG: its header's width and height */
   if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return Math.max(be32(16), be32(20));
   /* ICO: each picture it holds, 0 meaning 256 */
@@ -398,7 +398,7 @@ export function manifestIcons(manifest, base) {
 /** Files that run, or install, when opened: said to be so before they are kept. */
 const RUNS = new Set(['app', 'apk', 'appimage', 'bat', 'cmd', 'com', 'command', 'cpl', 'deb', 'dll', 'dmg', 'exe', 'hta', 'jar', 'js', 'jse', 'lnk', 'mpkg', 'msi', 'msix', 'msp', 'pif', 'pkg', 'ps1', 'reg', 'rpm', 'scr', 'sh', 'vb', 'vbe', 'vbs', 'workflow', 'wsf', 'zsh', 'terminal', 'action', 'scpt', 'iso', 'img']);
 
-/** Whether a downloaded file of this name can run when opened. */
+/** Whether a downloaded file of this name can run when opened. @param {string} name */
 export function riskyDownload(name) {
   const ext = /\.([a-z0-9]{1,10})$/i.exec(String(name ?? '').trim())?.[1]?.toLowerCase();
   return Boolean(ext && RUNS.has(ext));

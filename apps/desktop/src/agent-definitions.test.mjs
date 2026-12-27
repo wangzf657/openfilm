@@ -1,31 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AGENT_DEFINITIONS, AGENT_IDS, OWN_AGENT_IDS, isAgentId, offeredOn } from './agent-definitions.mjs';
-import { AGENTS } from './agents.mjs';
-import { AGENT_PROGRAMS, AGENT_DOWNLOADS } from './agent-installation.mjs';
-import { AGENT_IDS as rosterIds, AGENT_NAMES as rosterNames } from './agent-roster.mjs';
+import { AGENT_DEFINITIONS, AGENT_IDS, isAgentId, offeredOn } from './agent-definitions.mjs';
 
-test('the desktop definitions cover exactly the existing launchers and discovery programs', () => {
-  const own = [...OWN_AGENT_IDS].sort();
-  assert.deepEqual(own, Object.keys(AGENTS).sort());
-  assert.deepEqual(own, Object.keys(AGENT_PROGRAMS).sort());
-  assert.deepEqual(own, Object.keys(AGENT_DOWNLOADS).sort());
-  assert.deepEqual(AGENT_IDS.filter((id) => id !== 'openfilm' && id !== 'byok'), OWN_AGENT_IDS);
+/* The cross-checks against the desktop's ACP roster, installation programs and downloads left with those files
+   (the ACP agents ran in the Electron main process, which the web trim removed); what stays checked here is the
+   definitions table on its own. */
+
+test('the definitions table keeps its shape: known ids in order, own key last but one', () => {
   assert.deepEqual(AGENT_IDS.slice(0, 3), ['codex', 'claude', 'openfilm']);
-  for (const id of OWN_AGENT_IDS) {
-    assert.equal(AGENT_DEFINITIONS[id].name, AGENTS[id].label);
-    assert.equal(AGENT_DEFINITIONS[id].name, rosterNames[id]);
-    assert.equal(AGENT_DEFINITIONS[id].install, AGENT_DOWNLOADS[id]);
-    assert.equal(new URL(AGENT_DOWNLOADS[id]).protocol, 'https:');
-  }
+  assert.deepEqual([...AGENT_IDS].sort(), [...Object.keys(AGENT_DEFINITIONS)].sort());
   assert.equal(AGENT_DEFINITIONS.byok.install, null);
   assert.equal(AGENT_DEFINITIONS.deepseek.install, 'https://www.deepseek.com/harness/');
-});
-
-test('the roster and installation API keep their existing metadata exports', () => {
-  assert.equal(rosterIds, AGENT_IDS);
-  assert.deepEqual(Object.keys(rosterNames), AGENT_IDS);
-  assert.equal(rosterNames.byok, 'Own key');
+  for (const id of AGENT_IDS) {
+    assert.equal(typeof AGENT_DEFINITIONS[id].name, 'string');
+    assert.equal(AGENT_DEFINITIONS[id].install === null || new URL(AGENT_DEFINITIONS[id].install).protocol === 'https:', true);
+  }
 });
 
 test('agent id validation accepts own key and rejects unknown ids and inherited properties', () => {

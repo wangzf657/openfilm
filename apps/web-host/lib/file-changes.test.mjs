@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { changes, snapshot, turnBefore } from './file-changes.mjs';
-import { readFileChanges } from '../chat/src/lib/file-changes.ts';
+import { readFileChanges } from '../../desktop/chat/src/lib/file-changes.ts';
 
 const project = () => mkdtempSync(join(tmpdir(), 'openfilm-file-changes-'));
 
