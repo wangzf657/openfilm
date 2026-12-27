@@ -16,11 +16,12 @@ const own: Placed[] = readdirSync(PLUGINS, { withFileTypes: true }).filter((e) =
 });
 
 test('Cut opens a project and the desktop app keeps Canvas and Avatar available', () => {
-  assert.deepEqual(own.map((p) => p.workbench).sort(), ['avatar', 'browser', 'canvas', 'cut']);
+  /* the browser workbench went with the desktop trim (B8): the scan reads what the plugins' manifests say */
+  assert.deepEqual(own.map((p) => p.workbench).sort(), ['avatar', 'canvas', 'cut']);
   assert.deepEqual(own.filter((p) => p.start).map((p) => p.workbench), ['cut']);
   assert.deepEqual(own.filter((p) => p.view), [], 'none of those OpenFilm comes with is a view of another');
   assert.deepEqual(own.filter((p) => p.kept).map((p) => p.workbench).sort(), ['avatar', 'canvas']);
-  for (const name of ['cut', 'canvas', 'avatar', 'browser']) assert.equal(drawnBy(name, own), name);
+  for (const name of ['cut', 'canvas', 'avatar']) assert.equal(drawnBy(name, own), name);
   assert.deepEqual(own.map((p) => p.workbench!).filter((name) => isKept(name, own)).sort(), ['avatar', 'canvas']);
   assert.deepEqual(own.map((p) => p.workbench!).filter((name) => isWithPage(name, own)), ['cut']);
   assert.equal(baseOf(own), 'cut', 'the cut\'s arrangement is laid out under the canvas and a surface');
