@@ -1,7 +1,7 @@
 # AGENTS.md
 
-`web` 分支：把上游 OpenFilm 0.5.8（`main` = `156f9320`）搬进普通浏览器。上游页面代码原样跑，换掉的只是宿主层。
-判断一个文件是不是上游：`git cat-file -e main:<路径>`（存在即上游）。
+`web` 分支：把上游 OpenFilm 0.5.8（基线分支 `baseline` = `156f9320`，上游的 `main`）搬进普通浏览器。上游页面代码原样跑，换掉的只是宿主层。本分支的开发合并进 `dev`；`main` 不再当基线用。
+判断一个文件是不是上游：`git cat-file -e baseline:<路径>`（存在即上游）。
 
 ## 环境（踩过才知道）
 
@@ -27,7 +27,7 @@
 
 ## 改动的规矩（分支特有）
 
-- **改上游文件**（`main` 上存在的路径，或在上游目录里新抽出的文件）→ 在 `docs/web-patches.md` 加一行 W#：改了什么、为什么、哪个提交。
+- **改上游文件**（`baseline` 上存在的路径，或在上游目录里新抽出的文件）→ 在 `docs/web-patches.md` 加一行 W#：改了什么、为什么、哪个提交。
 - **删上游路径** → 在 `docs/removed-paths.txt` 加一行 `路径 类别`，然后 `node scripts/removed-check.mjs` 必须 exit 0。
 - **新增测试文件** → 必须落在某条 `test` 脚本的 pattern 或 `scripts/ci-quick.mjs` 的分组下，否则 `node scripts/test-cover.mjs` 判不过。
 - 删完一批还要跑 `node scripts/reach.mjs`（从各入口按 `import` 关系清点，新增未引用文件即问题；按路径在运行时加载的文件——插件页面、worker——它看不见，删前自己查）。删除前以 import 图为准，注释与类型引用不算——删掉 `connector-list.mjs` 曾让 Studio 起不来。
@@ -46,7 +46,7 @@
 
 ## 文档现状
 
-根 README 的"目录结构/插件取舍"与 `apps/desktop/README.md` 写在 B7/B8 精简之前：Electron 主进程、`pnpm dev:desktop`、"留 42 删 132" 都不成立了（桌面包只剩 shell、chat 与它们依赖的 8 个模块）。以 `package.json` 的脚本与 `git diff main...HEAD` 为准。`packages/openfilm` 的 `build:native-preview` 指向已删脚本。
+根 README 的"目录结构/插件取舍"与 `apps/desktop/README.md` 写在 B7/B8 精简之前：Electron 主进程、`pnpm dev:desktop`、"留 42 删 132" 都不成立了（桌面包只剩 shell、chat 与它们依赖的 8 个模块）。以 `package.json` 的脚本与 `git diff baseline...HEAD` 为准。`packages/openfilm` 的 `build:native-preview` 指向已删脚本。
 
 ## 查哪里
 

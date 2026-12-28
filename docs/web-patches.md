@@ -44,5 +44,6 @@ Checked against on every upstream merge (the master plan's constraint 2, D11). P
 | W30 | `e2e/src/sound-repair.test.mjs`（MCP 的 `sound_restore` 换成 sound 插件的 `restore` 动作，经 Studio 的 `/api/actions/sound/restore`）、`e2e/studio/workspaces.test.mjs`（三个工作台的期望表与启动器步骤去掉 browser 工作台及其桩） | W16 删了 `openfilm mcp` 命令、B8 删了内置 browser 工作台：两个测试仍按已删能力断言。restore 动作原本就在 `plugins/sound/plugin.json` 里，语义相同（把片段切回原始录音） | 两个测试的断言与现存能力一致（e2e 需构建产物与浏览器，本机未实跑） |
 
 | W31 | `.gitignore`：末尾新增 `.slim/`（codemap 工具的哈希状态目录） | 本分支引入仓库级 codemap（索引挂在根 `codemap.md` 与 AGENTS.md），`.slim/codemap.json` 是工具本地产物，不入库；`codemap.md` 文件本身照常提交 | 只加了一行忽略规则，无行为影响 |
+| W32 | `scripts/removed-check.mjs`（默认基线 `git merge-base main HEAD` → `baseline`，两处）、`AGENTS.md`（基线说明改指 `baseline` 分支）、`README.md`（无分支名引用，未动） | 上游基线不再由 `main` 承担：本地新建 `baseline` 分支固定在 `156f9320`，开发线改走 `dev` 分支；`main` 之后会被 web 覆盖，不改动默认值 `removed-check` 会报 0 删除、755 条登记形同虚设 | 改后 `removed-check` 仍报 755 删除且 exit 0；`removed-check.test.mjs` 及 scripts 三个测试 10/10 过 |
 
 Upstream files NOT changed (once planned, found unnecessary): `ui/src/shell/top-bar.tsx` (the "get the desktop app" hint's condition `!studioHost` already covers the web), `ui/src/lib/app-mode.ts` (`hasModes` covers it), `packages/openfilm/studio/server/*` beyond W7 (the host API rides the plugin-server extension; D3 verified).

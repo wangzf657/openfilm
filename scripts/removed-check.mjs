@@ -5,7 +5,7 @@
 //
 //   node scripts/removed-check.mjs [--base <rev>]
 //
-// The base is where upstream was left: `git merge-base main HEAD`, unless given.
+// The base is where upstream was left: `git merge-base baseline HEAD`, unless given.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -51,7 +51,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const at = process.argv.indexOf('--base');
   const base = at > 0 && process.argv[at + 1]
     ? process.argv[at + 1]
-    : execFileSync('git', ['merge-base', 'main', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    : execFileSync('git', ['merge-base', 'baseline', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
   const lines = readRegistry(readFileSync(resolve(ROOT, REGISTRY), 'utf8'));
   const deleted = deletedSince(base);
   const { missed, bare } = against(deleted, lines);
