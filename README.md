@@ -122,7 +122,7 @@ node apps/web-host/start.mjs --smoke             # 冒烟（要模型密钥）
 | `scripts/reach.mjs` | 从各入口（命令行、Studio 服务、界面、外壳、聊天、各插件的 `plugin.json` 与 `server.mjs`、`start.mjs`）出发，按运行时的 `import` 关系清点：哪些文件没有任何代码引用，哪些只被自己的测试引用。`--roots` 指定要清点的目录 |
 | `scripts/removed-check.mjs` | 对照 `docs/removed-paths.txt`：上游基线里有、现在删了的文件是否都登记了。每批删除之后跑一次 |
 | `scripts/test-cover.mjs` | 每个测试文件都在某条测试命令之下，没有测试命令跑的列出来并判不过 |
-| `scripts/ci-quick.mjs`、`scripts/ci-test.mjs`、`scripts/failed-files.mjs` | 上游 CI 用的：快测组、分片跑全套、失败文件的清单 |
+| `scripts/ci-quick.mjs` | `pnpm test:quick` 的选组表：按改动路径挑要跑的测试 |
 | `scripts/service-plugins.mjs` | 自带服务插件的清单与它的代码对齐 |
 | `scripts/library-voices.mjs` | 素材库的配音声线表 |
 | `scripts/model-weights.mjs` | 模型权重文件的识别规则，发布检查用 |

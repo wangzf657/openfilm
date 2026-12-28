@@ -5,19 +5,6 @@
  * work, `completed(project)` once per finished export.
  */
 
-/**
- * A Mac window's Dock progress while Studio actually has outstanding exports. A project can
- * run after its tab closes; without a measured fraction, keep the native bar indeterminate.
- * @param {boolean} active @param {{ exporting: number | null, exportStage?: string }[]} tabs
- */
-export function exportDockProgress(active, tabs) {
-  if (!active) return -1;
-  const reported = tabs.filter(tab => Number.isFinite(tab.exporting));
-  if (!reported.length || reported.every(tab => tab.exporting === 0 && tab.exportStage)) return 2;
-  const total = reported.reduce((sum, tab) => sum + Math.min(1, Math.max(0, tab.exporting ?? 0)), 0);
-  return total / reported.length;
-}
-
 /** Observe live Film queue transitions in Studio. Only active-state changes and newly completed jobs cross processes.
  * @param {(active: boolean) => void} changed
  * @param {(project: string) => void} [completed] */

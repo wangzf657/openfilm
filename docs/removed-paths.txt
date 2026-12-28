@@ -58,3 +58,31 @@ apps/desktop/src/web-recorder.html 3.5
 e2e/studio/extension.test.mjs 3.5
 plugins/browser/ 3.7
 plugins/film/scripts/bench-six-hdr.mjs 3.6
+
+# Added 2026-12-28: the post-B9 cleanup — CI workflows (the .github/ line above) with the CI-only runners that die
+# with them, the native preview helper, and the design docs of removed desktop/native-preview/browser/social features.
+scripts/ci-test.mjs 3.4
+scripts/failed-files.mjs 3.4
+packages/openfilm/src/native-preview/ 3.6
+docs/design/issue-736/ 3.4
+docs/design/windows-studio-integration/ 3.4
+docs/design/examples/plugins/stock-count/ 3.4
+docs/design/social-*.zh-CN.md 3.4
+docs/design/application-runtime-v1.zh-CN.md 3.4
+docs/design/multi-camera-preview-status.zh-CN.md 3.4
+docs/design/d3d11-shared-preview.* 3.4
+docs/design/native-cadence.* 3.4
+docs/design/native-gpu-precision.* 3.4
+docs/design/native-gpu-preemption.* 3.4
+docs/design/native-hevc-handoff.* 3.4
+docs/design/native-hevc-sliding.* 3.4
+docs/design/native-pipeline-reuse.* 3.4
+docs/design/native-random-access.* 3.4
+docs/design/native-release-pacing.* 3.4
+docs/design/native-resident-gop.* 3.4
+docs/design/native-seek-reuse.* 3.4
+docs/design/native-timeline-gpu.* 3.4
+docs/design/windows-838.* 3.4
+docs/design/windows-desktop-start.* 3.4
+docs/design/windows-performance.* 3.4
+docs/design/windows-studio-integration.* 3.4

@@ -423,9 +423,6 @@ function readLine(text) {
   return text.length > LINE_MAX && JSON.stringify(out).length > LINE_MAX ? reshaped(out, (block) => block, true) : out;
 }
 
-/** A value read with its pictures' bytes left out (an agent's own record, read as it runs). */
-export const withoutPictures = (value) => reshaped(value, (block, data) => pictureWithout(block, data), false);
-
 /**
  * Each whole line of `file` from byte `from` to `to`, read a part at a time (a log is never in memory at once);
  * → where the last whole line ends (a line being written stays for the next read).
@@ -679,13 +676,6 @@ export function saveLogImage(project, data, mimeType) {
     if (!existsSync(join(dir, name))) writeAtomic(join(dir, name), bytes);
     return `.openfilm/logs/images/${name}`;
   } catch { return null; }
-}
-
-/** A message's blocks as the log keeps them: each picture's bytes kept apart (saveLogImage), the rest as it went. */
-export function loggedBlocks(project, blocks) {
-  return (Array.isArray(blocks) ? blocks : []).map((b) => (b?.type === 'image' && typeof b.data === 'string'
-    ? { type: 'image', mimeType: b.mimeType, bytes: Buffer.byteLength(b.data, 'base64'), file: saveLogImage(project, b.data, b.mimeType) }
-    : b));
 }
 
 /**

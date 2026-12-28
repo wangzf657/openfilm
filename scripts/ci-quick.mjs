@@ -11,11 +11,8 @@ const common = [
 
 const groups = {
   'apps/desktop/': [
-    'apps/desktop/src/agent-usage.test.mjs',
-    'apps/desktop/src/hevc-*.test.mjs',
-    'apps/desktop/src/menu.test.mjs',
-    'apps/desktop/src/pi-config.test.mjs',
-    'apps/desktop/src/update*.test.mjs',
+    'apps/desktop/src/*.test.mjs',
+    'apps/desktop/shell/*.test.mjs',
   ],
   'packages/openfilm/src/': [
     'e2e/src/vision-assets.test.mjs',

@@ -57,7 +57,6 @@
     "./kernel/ffprobe-json": "./src/ffprobe-json.mjs",
     "./kernel/video-index": "./src/video-index.mjs",
     "./kernel/hevc-index": "./src/hevc-index.mjs",
-    "./kernel/native-preview": "./src/native-preview/openfilm-preview.exe",
     "./kernel/folder-server": "./src/folder-server.mjs",
     "./kernel/listen-local": "./src/listen-local.mjs",
     "./kernel/locations": "./src/locations.mjs",
@@ -134,7 +133,6 @@
     "!src/**/*.test.mjs",
     "!src/color/fixtures",
     "src/native-grade/openfilm-grade.exe",
-    "src/native-preview/openfilm-preview.exe",
     "SYSTEM_PROMPT.md",
     "studio/server/**/*.mjs",
     "studio/server/**/*.js",
@@ -159,7 +157,6 @@
     "test": "node --test --test-concurrency=1 --test-timeout=600000 src/*.test.mjs src/color/*.test.mjs scripts/*.test.mjs studio/server/*.test.mjs studio/server/providers/*.test.mjs studio/ui/src/lib/*.test.ts studio/ui/src/components/*.test.ts",
     "typecheck": "tsc -p studio/server && tsc -p studio/ui",
     "build:ui": "vite build --config studio/ui/vite.config.ts",
-    "build:native-preview": "node scripts/build-native-preview.mjs",
     "prepare": "npm run build:ui",
     "prepack": "node scripts/product.mjs official && node scripts/bundle-plugins.mjs",
     "postpack": "node scripts/product.mjs restore && node scripts/bundle-plugins.mjs --clean"

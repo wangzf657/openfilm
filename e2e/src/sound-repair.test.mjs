@@ -130,16 +130,11 @@ test('a camera repair heard via Studio survives a reopen and exports in sync wit
       assert.equal(clip.src, src);
       assert.deepEqual(clip.overrides[0].audioRepair, audioRepair);
 
-      // Switch back via MCP and reapply through Studio's agent actions. Both use the same clip and source clock.
-      const bin = fileURLToPath(new URL('../../packages/openfilm/bin/openfilm.mjs', import.meta.url));
-      const reply = JSON.parse(execFileSync(process.execPath, [bin, 'mcp'], {
-        cwd: folder, windowsHide: true, timeout: 15_000, encoding: 'utf8',
-        input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
-          params: { name: 'sound_restore', arguments: { clip: 'cam' } } }) + '\n',
-      }));
-      assert.equal(reply.result?.isError, false, JSON.stringify(reply));
-      assert.doesNotMatch(readFileSync(join(folder, 'film.html'), 'utf8'), /audioRepair/);
+      // Switch back through the sound action and reapply through Studio's agent actions. Both use the same clip and source clock.
       const act = (name, input) => api(`/api/actions/sound/${name}?project=${project.id}`, { input });
+      const restored = await act('restore', { clip: 'cam' });
+      assert.ok(restored.ok, restored.lines.join('\n'));
+      assert.doesNotMatch(readFileSync(join(folder, 'film.html'), 'utf8'), /audioRepair/);
       const measurement = await act('analyze', { src });
       assert.ok(measurement.ok, measurement.lines.join('\n'));
       assert.equal(measurement.data.method, 'energy');

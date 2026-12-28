@@ -70,14 +70,9 @@ async function withWorkspace(run, {hasChat=true, clips=[], plugins=null, start=n
         onChange: listener => { listeners.add(listener); return () => listeners.delete(listener); },
       } };
       if (launcher) {
-        window.testOpenedUrls = [];
         window.openfilmHost.conversations = {
           get: () => null, subscribe: () => () => {}, list: async () => ({ current: null, sessions: [] }),
           open: async () => {}, setTitleSlot: () => {}, setManagerSlot: () => {},
-        };
-        window.openfilmHost.browser = {
-          address: (text) => text === 'example.test' ? 'https://example.test/' : null,
-          open: async (url) => { window.testOpenedUrls.push(url); return 'web-tab'; },
         };
       }
       if (conversations) {
@@ -213,17 +208,17 @@ test('the browser switches directly between Cut and Canvas and leaves the deskto
     const prefs = await page.evaluate(async () => (await fetch('/api/plugins')).json());
     assert.equal(prefs.start, 'avatar');
     const enabled = prefs.plugins.filter((p) => p.on && p.workbench);
-    assert.deepEqual(enabled.filter((p) => !p.chat).map((p) => p.workbench).sort(), ['avatar', 'browser', 'canvas', 'cut']);
+    assert.deepEqual(enabled.filter((p) => !p.chat).map((p) => p.workbench).sort(), ['avatar', 'canvas', 'cut']);
     assert.deepEqual(enabled.filter((p) => p.chat).map((p) => p.workbench), ['screening']);
     await page.locator('[data-project-title-arrow]').click();
     await page.getByRole('button', { name: 'All projects…' }).click();
     const starts = page.locator('[data-projects-start]');
     await starts.first().waitFor();
     assert.deepEqual(await starts.evaluateAll(items => items.map(el => el.dataset.projectsStart).sort()), ['canvas', 'cut']);
-  }, { hasChat: false, start: 'avatar', plugins: { browser: true } });
+  }, { hasChat: false, start: 'avatar' });
 });
 
-test('the desktop launcher opens editors and URLs, and keeps the startup editor and card order', { timeout: 60_000 }, async () => {
+test('the desktop launcher opens editors, and keeps the startup editor and card order', { timeout: 60_000 }, async () => {
   await withWorkspace(async (page) => {
     const add = page.locator('[data-add-workbench]');
     const launcher = page.locator('[data-new-workbench-page]');
@@ -237,19 +232,11 @@ test('the desktop launcher opens editors and URLs, and keeps the startup editor 
     await add.click();
     await launcher.waitFor();
     assert.equal(await history.count(), 0);
-    assert.deepEqual(await modes(), ['cut', 'canvas', 'avatar', 'browser']);
+    assert.deepEqual(await modes(), ['cut', 'canvas', 'avatar']);
     await search.fill('can');
     assert.deepEqual(await modes(), ['canvas']);
     await search.press('Enter');
     await selectedTab('canvas').waitFor();
-    assert.equal(await history.count(), 0);
-
-    await add.click();
-    await search.fill('example.test');
-    await launcher.getByRole('button', { name: /Open in Browser/ }).waitFor();
-    await search.press('Enter');
-    await selectedTab('browser').waitFor();
-    assert.deepEqual(await page.evaluate(() => window.testOpenedUrls), ['https://example.test/']);
     assert.equal(await history.count(), 0);
 
     await add.click();
@@ -274,7 +261,7 @@ test('the desktop launcher opens editors and URLs, and keeps the startup editor 
     const orderSaved = page.waitForResponse((res) => res.url().endsWith('/api/plugin-order'));
     await prefs.getByRole('button', { name: 'Reorder Canvas' }).press('ArrowUp');
     assert.ok((await orderSaved).ok());
-    assert.deepEqual(await modes(), ['canvas', 'cut', 'avatar', 'browser']);
+    assert.deepEqual(await modes(), ['canvas', 'cut', 'avatar']);
     await page.keyboard.press('Escape');
     await launcher.waitFor();
 
@@ -291,10 +278,10 @@ test('the desktop launcher opens editors and URLs, and keeps the startup editor 
     assert.equal(await page.locator('[data-workbench-tab]').count(), 1);
     await add.click();
     await launcher.waitFor();
-    assert.deepEqual(await modes(), ['canvas', 'cut', 'avatar', 'browser']);
+    assert.deepEqual(await modes(), ['canvas', 'cut', 'avatar']);
     await launcher.locator('[data-mode-option="cut"]').click();
     await history.waitFor();
-  }, { launcher: true, plugins: { browser: true } });
+  }, { launcher: true });
 });
 
 test('workbench tab menus close to either side or keep only the clicked tab', { timeout: 60_000 }, async () => {
@@ -310,20 +297,20 @@ test('workbench tab menus close to either side or keep only the clicked tab', { 
       await page.getByRole('menuitem', { name: action, exact: true }).click();
     };
     await open('canvas');
-    await open('browser');
+    await open('avatar');
     await close('canvas', 'Close tabs to the right');
-    await tab('browser').waitFor({ state: 'detached' });
+    await tab('avatar').waitFor({ state: 'detached' });
     assert.equal(await tab('canvas').getAttribute('aria-selected'), 'true');
     await close('canvas', 'Close tabs to the left');
     await tab('cut').waitFor({ state: 'detached' });
     await open('cut');
-    await open('browser');
+    await open('avatar');
     await close('cut', 'Close other tabs');
     await tab('canvas').waitFor({ state: 'detached' });
-    await tab('browser').waitFor({ state: 'detached' });
+    await tab('avatar').waitFor({ state: 'detached' });
     assert.equal(await tab('cut').getAttribute('aria-selected'), 'true');
     assert.equal(await page.locator('[data-new-workbench-tab]').count(), 0);
-  }, { launcher: true, plugins: { browser: true } });
+  }, { launcher: true });
 });
 
 test('dragging the chat edge with its library open keeps the library and active workspace aligned, the chat as wide in every workbench', { timeout: 45_000 }, async () => {

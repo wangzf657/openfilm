@@ -4,7 +4,7 @@ import { quickTests } from './ci-quick.mjs';
 
 test('a desktop fix with a changeset selects the desktop group and common checks', () => {
   const tests = quickTests(['apps/desktop/src/update-linux.mjs', '.changeset/linux.md']);
-  assert.ok(tests.includes('apps/desktop/src/update*.test.mjs'));
+  assert.ok(tests.includes('apps/desktop/src/*.test.mjs'));
   assert.ok(tests.includes('scripts/*.test.mjs'));
   assert.ok(!tests.some(file => file.startsWith('plugins/')));
 });

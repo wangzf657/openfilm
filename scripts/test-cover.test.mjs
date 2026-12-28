@@ -26,7 +26,7 @@ test('a file is under a pattern read from the folder it belongs to, not from ano
 
 test('the tree: every test file is under a test command, or in a folder said to run another way — and each such folder still has one', () => {
   const files = testFiles();
-  assert.ok(files.length > 1000, `the test files are read (${files.length})`);
+  assert.ok(files.length > 800, `the test files are read (${files.length})`);
   const bare = uncovered(files, patterns());
   const other = Object.keys(ELSEWHERE);
   assert.deepEqual(bare.filter((file) => !other.some((folder) => file.startsWith(folder))), []);

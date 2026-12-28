@@ -75,7 +75,7 @@ const ALLOWED = [
   { file: 'packages/openfilm/studio/ui/src/lib/voice-words.ts', check: 'cjk', match: /^\s*(?:\['[^']+', \['|\{ id: '\w+', words: \[')/, why: "what a voice is like, a row for each: the services' own words for it, and its name in each language" },
   { file: 'packages/openfilm/studio/server/brand-site.mjs', check: 'cjk', match: '官方网站|官方商城', why: "what a Chinese site's title adds to its name (official site, home page), taken off it" },
   { file: 'packages/openfilm/src/page-finds.mjs', check: 'cjk', match: /^\s*\[\/(?:\(\?:\^\|\\\.\)|\^v\\\.)[^/]+\$\/, \//, why: "the names Chinese sites put behind the title of each of their pages, taken off it" },
-  { file: 'apps/desktop/src/agent-context.mjs', check: 'cjk', match: /^\s*(zh|ja|ko): '/, why: "the note that asks an agent to reply in the person's language, written in it: in English it did not work (measured)" },
+  { file: 'apps/web-host/lib/agent-context.mjs', check: 'cjk', match: /^\s*(zh|ja|ko): '/, why: "the note that asks an agent to reply in the person's language, written in it: in English it did not work (measured)" },
 ];
 
 const matches = (pattern, value) => (pattern instanceof RegExp ? pattern.test(value) : pattern === value);
