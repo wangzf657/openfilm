@@ -34,3 +34,6 @@ __pycache__/
 
 # the migration plans stay out of the repo (architecture notes 3.3 keeps local-only material)
 docs/superpowers/
+
+# the codemap tool's local state (hashes for change detection; the codemap.md files themselves are committed)
+.slim/

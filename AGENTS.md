@@ -1,0 +1,59 @@
+# AGENTS.md
+
+`web` 分支：把上游 OpenFilm 0.5.8（`main` = `156f9320`）搬进普通浏览器。上游页面代码原样跑，换掉的只是宿主层。
+判断一个文件是不是上游：`git cat-file -e main:<路径>`（存在即上游）。
+
+## 环境（踩过才知道）
+
+- **Node 必须 22**。Node 24 在 Windows 上 `fs.watch` 会崩进程；`start.mjs` 会用 `OPENFILM_NODE22` 或 `.dev/node22/` 自我重启。pnpm 用 `packageManager` 写的 9.15.9。`.test.ts` 靠 Node ≥22.18 的类型剥离直接跑（只有 `@openfilm/shared` 的脚本另加 `--import tsx`）。
+- **智能体的 bash 必须是 Git Bash**（`OPENFILM_GIT_BASH`）：`shutil.which('bash')` 在 Windows 上命中 WSL bash，命令与 PATH 全不对。
+- 密钥只在仓库根 `.env.local`（`MODEL`、`MODEL_BASE_URL`、`MODEL_KEY` 必填）：不写进别的文件、不打印、不入库。`docs/superpowers/`（计划与密钥表）被 gitignore，不要提交。
+- `.dev/` 是本地输出（冒烟、走查、评测日志），不入库。
+
+## 命令
+
+| 做什么 | 命令 |
+| --- | --- |
+| 装依赖 | `pnpm install`（`openfilm` 的 `prepare` 会构建 Studio UI，约 2.5 GB 堆；OOM 就 `NODE_OPTIONS=--max-old-space-size=4096`） |
+| 构建 | `pnpm build`（Studio UI ＋ `apps/desktop/shell/dist`）。`node apps/web-host/start.mjs` 前必须有 `shell/dist`：宿主把它当 `editorDir`，而 `editorDir` 必须是绝对路径 |
+| 类型 | `pnpm typecheck`（各包 ＋ `tsc -p plugins`） |
+| 快测 | `pnpm test:quick`（不依赖浏览器、媒体工具、GPU；可带 `HEAD^1` 之类基线按 diff 收窄） |
+| 单个测试文件 | 在包目录直接跑：`cd packages/openfilm && node --test src/webvtt.test.mjs`。别用 `pnpm … test -- <文件>`：参数追加到脚本末尾，等于整套＋该文件 |
+| Python 服务 | `cd apps/agent && .venv/Scripts/python -m pytest`（不在 `pnpm test` 里） |
+| 起服务 | `node apps/web-host/start.mjs`；`--smoke` 做一片冒烟、`--walk` 主线走查，都要模型密钥，结束后还留着 openfilm 进程就判不过 |
+| 全套 | `pnpm test`（每个包的 `test` 依次跑，很慢；本机有环境型失败，见下） |
+
+页面类测试要一个已构建的编辑器目录：默认 `packages/openfilm/studio/ui/dist`，可用 `OPENFILM_TEST_EDITOR_DIR` 指到 `apps/desktop/shell/dist`。
+
+## 改动的规矩（分支特有）
+
+- **改上游文件**（`main` 上存在的路径，或在上游目录里新抽出的文件）→ 在 `docs/web-patches.md` 加一行 W#：改了什么、为什么、哪个提交。
+- **删上游路径** → 在 `docs/removed-paths.txt` 加一行 `路径 类别`，然后 `node scripts/removed-check.mjs` 必须 exit 0。
+- **新增测试文件** → 必须落在某条 `test` 脚本的 pattern 或 `scripts/ci-quick.mjs` 的分组下，否则 `node scripts/test-cover.mjs` 判不过。
+- 删完一批还要跑 `node scripts/reach.mjs`（从各入口按 `import` 关系清点，新增未引用文件即问题；按路径在运行时加载的文件——插件页面、worker——它看不见，删前自己查）。删除前以 import 图为准，注释与类型引用不算——删掉 `connector-list.mjs` 曾让 Studio 起不来。
+- 页面逻辑不复制：宿主能力只加在 `apps/desktop/shell/bridge.web.ts`（装 `window.openfilmNative` 垫片后复用 `bridge.desktop.ts`）或 `plugins/web-host/server.mjs`（路由在 `/api/plugins/web-host/…`，跑在插件宿主进程）。`apps/web-host/lib/*` 是从桌面主进程原样搬来的，尽量别动。
+- 本分支自己的代码：`apps/web-host/`、`plugins/web-host/`、`apps/agent/`、`plugins/local-tts/`、`e2e/web-host/`、`scripts/{reach,removed-check,test-cover}.mjs`、`docs/phase*`、`docs/web-patches.md`、`docs/removed-paths.txt`。
+- 增删自带插件要同步 `packages/openfilm/src/plugins.test.mjs` 的清单断言。
+- 本版只有 `en` 与 `zh-CN` 两种语言：按五语言断言的测试与词表要收成两种；插件 json 里留下的 es/ja/ko 字段按语言表过滤，本就不装载。
+- Web 下没有桌面能力：没有文件管理器（reveal/open 走下载）、没有系统对话框（`no-dialog`）、没有账号与连接器入口。优先"只藏不删"。
+- 代码注释与提交信息用英文；面向用户的文案与外层文档（根 README、`docs/phase*`）用中文。提交写 `<scope>: <一句话> (任务号)`，一批一个提交，例 `film: … (W26)`。
+
+## 现在就红的（不是你的回归）
+
+- `node scripts/service-plugins.mjs` 与 `e2e/studio/server/service-plugins.test.mjs`（在 `test:quick` 的 common 组里）：仍 import 已删的 `studio/ui/src/i18n/{ja,ko,es}.ts`，报 `ERR_MODULE_NOT_FOUND`。
+- `pnpm audit:public`（连带 `pnpm check:local`）：分支自带的中文文案（`apps/agent/eval/prompts.jsonl`、`apps/web-host/start.mjs` 等）与 `apps/web-host/lib/strays.test.mjs` 的 `/home/x` 夹具被判为 finding。
+- 上游全套在本机（Windows）有环境型失败：HDR 色调映射、临时目录 8.3 短名、`COMSPEC` 大小写、无头 Chromium 超时、并行时序偶现。先隔离单跑，再判断是不是自己引入的。
+
+## 文档现状
+
+根 README 的"目录结构/插件取舍"与 `apps/desktop/README.md` 写在 B7/B8 精简之前：Electron 主进程、`pnpm dev:desktop`、"留 42 删 132" 都不成立了（桌面包只剩 shell、chat 与它们依赖的 8 个模块）。以 `package.json` 的脚本与 `git diff main...HEAD` 为准。`packages/openfilm` 的 `build:native-preview` 指向已删脚本。
+
+## 查哪里
+
+- `codemap.md`（仓库根）：全部目录的代码地图索引；各目录内有自己的 `codemap.md`（职责/设计/流程/集成），深做某个目录前先读它的
+- `docs/web-patches.md`：对上游的每一处改动与理由
+- `docs/removed-paths.txt`：删除登记
+- `docs/phase0/02-facts.zh-CN.md`：环境坑、调用点、接口形状的核实结果；第 18 条是失败归类
+- `docs/phase1/w0-log.zh-CN.md`：删后总验证与本机失败分类
+- `docs/phase1/c7-rules.zh-CN.md`：智能体哪些命令要先问人（`apps/agent/app/confirm.py` 按它执行）
+- `plugins/README.md`：插件写法；`plugins/film/SPEC.md`：`film.html` 格式
