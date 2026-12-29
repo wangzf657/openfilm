@@ -661,6 +661,7 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       }
       if (!project) throw new HttpError(400, 'Which project: this run is for none; name one (?project=<its folder>).');
       /* OpenFilm's own plugins are told by their id, as their server code's emit is (their pages' pluginApi(id)) */
+      /** @type {import('./watch.mjs').FolderEvent} */
       const told = { type: 'plugin', plugin: run.source === 'shipped' ? run.uid.replace(/^openfilm\//, '') : run.uid, data };
       watchers.emit(project.path, told);
       /* the host start hears the hosted plugins as it hears the libraries' (W33): its watcher (onPluginEvent)
