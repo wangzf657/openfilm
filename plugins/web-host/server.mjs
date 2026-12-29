@@ -224,8 +224,14 @@ export default (studio) => {
      * `{type:'plugin', plugin:'web-host', data:{type:'export-completed', project}}` */
     'POST /export-completed': async ({ req }) => {
       const asked = await body(req);
-      const project = await projectFolder(asked.project);
-      studio.emit(project.path, { type: 'export-completed', project: project.name, at: Date.now() });
+      const named = typeof asked.project === 'string' ? asked.project : '';
+      if (!named) throw new HttpError(400, 'which project?');
+      /* who may ask under `project`: the film queue's finished job names it by id (exports.mjs), the
+         page's calls by path. Any of the three may name it, but it must be a project Studio has. */
+      const want = resolve(named);
+      const found = (await listProjects()).find((p) => p.id === named || resolve(p.path) === want || p.name === named);
+      if (!found) throw new HttpError(403, 'not a project of Studio’s');
+      studio.emit(found.path, { type: 'export-completed', project: found.name, at: Date.now() });
       return { ok: true };
     },
 
@@ -372,7 +378,7 @@ export default (studio) => {
        file of a project Studio really has: `project` (an id) with a relative path, or an absolute path
        that resolves inside one — a bare path would hand out anything this user can read. Asked with
        `ask`, only whether it can be taken ({ size }), so the page does not take a refusal as a file ── */
-    'GET /download': async ({ res, url }) => {
+    'GET /download': async ({ req, res, url }) => {
       const given = url.searchParams.get('path') ?? '';
       if (!given) throw new HttpError(400, 'which file?');
       const named = url.searchParams.get('project') ?? '';
@@ -386,10 +392,27 @@ export default (studio) => {
       try { stat = statSync(wanted); } catch { throw new HttpError(404, 'no such file in the project'); }
       if (!stat.isFile()) throw new HttpError(404, 'not a file');
       if (url.searchParams.has('ask')) return { size: stat.size };
-      res.writeHead(200, {
+      const head = {
         'content-type': 'application/octet-stream',
         'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(basename(wanted))}`,
-      });
+        'accept-ranges': 'bytes',
+      };
+      /* a Range request (RFC 7233): a stopped download goes on where it stopped, and a long film
+         starts arriving without starting over. One range is honored; several, or none of the
+         shapes below, read as the whole file. */
+      const range = byteRange(req.headers.range, stat.size);
+      if (range && range[1] < range[0]) {
+        res.writeHead(416, { 'content-range': `bytes */${stat.size}`, accept: 'bytes' });
+        res.end();
+        return undefined;
+      }
+      if (range) {
+        const [from, to] = range;
+        res.writeHead(206, { ...head, 'content-range': `bytes ${from}-${to}/${stat.size}`, 'content-length': String(to - from + 1) });
+        createReadStream(wanted, { start: from, end: to }).pipe(res);
+        return undefined;
+      }
+      res.writeHead(200, { ...head, 'content-length': String(stat.size) });
       createReadStream(wanted).pipe(res);
       return undefined;
     },
@@ -404,4 +427,20 @@ function downloadTarget(projectPath, rel) {
   const wanted = resolve(root, rel);
   if (wanted !== root && !wanted.startsWith(root + sep)) return null;
   return wanted;
+}
+
+/** One byte range off a Range header (`bytes=start-end`, `bytes=start-`, `bytes=-last`), clamped to
+    a file of `size`: [from, to], `[size, -1]` when it starts past the end (unsatisfiable, 416), and
+    null for anything else — no header, several ranges, a shape not listed — meaning the whole file. */
+function byteRange(header, size) {
+  if (!Number.isInteger(size) || size < 1) return null;
+  const said = /^bytes=(\d*)-(\d*)$/i.exec(String(header ?? '').trim());
+  if (!said || (said[1] === '' && said[2] === '')) return null;
+  if (said[1] === '') {
+    const last = Number(said[2]);
+    return last >= 1 ? [Math.max(0, size - last), size - 1] : [size, -1];
+  }
+  const from = Number(said[1]);
+  if (from >= size) return [size, -1];
+  return [from, said[2] === '' ? size - 1 : Math.min(Number(said[2]), size - 1)];
 }
