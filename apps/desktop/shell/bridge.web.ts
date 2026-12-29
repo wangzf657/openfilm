@@ -144,12 +144,19 @@ async function pump(key: string, res: Response, turnId: string | null): Promise<
     }
     for (const one of said.emit) for (const listener of [...agentEvents]) listener(one as AgentEvent);
   });
+  let broke: unknown;
   for (;;) {
-    const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined as string | undefined }));
+    const { done, value } = await reader.read().catch((e: unknown) => { broke = e; return { done: true, value: undefined as string | undefined }; });
     if (done) break;
     if (value) lines.push(value);
   }
   const session = sessions.get(key);
+  /* a stream that broke (the connection dropped, the service gone) is a failed turn, not a quiet end:
+     without this the page saw `done ok` and kept the turn as if it had finished. A turn already holding
+     at a question stays held — its answer's stream continues it. */
+  if (failure === undefined && broke !== undefined && !(session?.awaiting && !sawDone)) {
+    failure = broke instanceof Error ? broke.message : String(broke ?? 'the stream broke');
+  }
   if (failure !== undefined) {
     if (session) session.awaiting = undefined;
     for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: turnId ?? '', ok: false, error: failure });
@@ -167,13 +174,15 @@ async function pump(key: string, res: Response, turnId: string | null): Promise<
 async function turn(key: string, text: string, images?: Array<{ data: string; mimeType: string }> | undefined, resume?: Record<string, unknown>, turnId?: string) {
   const session = sessions.get(key);
   if (!session) return { ok: false as const, error: 'no session' };
+  /* the ask itself may fail (the host gone, the network down): the page sees a failed turn, not an
+     exception nothing answers — the same shape an answer's failure takes */
   const said = await fetch(`${API}/turns`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ project: session.cwd, thread: session.thread, text, ...(images?.length ? { images } : {}), ...(resume ?? {}), ...(turnId ? { turn: turnId } : {}) }),
-  });
-  if (!said.ok) {
-    const said2 = await said.json().catch(() => ({})) as { error?: string };
-    const error = said2.error ?? `the agent service answered ${said.status}`;
+  }).catch((e) => e);
+  if (!(said instanceof Response) || !said.ok) {
+    const detail = said instanceof Response ? await said.json().catch(() => ({})) as { error?: string } : {};
+    const error = detail.error ?? (said instanceof Response ? `the agent service answered ${said.status}` : String((said as Error)?.message ?? 'the turn did not go out'));
     for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
     return { ok: false as const, error };
   }
