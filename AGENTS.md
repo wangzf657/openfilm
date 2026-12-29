@@ -40,13 +40,12 @@
 
 ## 现在就红的（不是你的回归）
 
-- `node scripts/service-plugins.mjs` 与 `e2e/studio/server/service-plugins.test.mjs`（在 `test:quick` 的 common 组里）：仍 import 已删的 `studio/ui/src/i18n/{ja,ko,es}.ts`，报 `ERR_MODULE_NOT_FOUND`。
-- `pnpm audit:public`（连带 `pnpm check:local`）：分支自带的中文文案（`apps/agent/eval/prompts.jsonl`、`apps/web-host/start.mjs` 等）与 `apps/web-host/lib/strays.test.mjs` 的 `/home/x` 夹具被判为 finding。
 - 上游全套在本机（Windows）有环境型失败：HDR 色调映射、临时目录 8.3 短名、`COMSPEC` 大小写、无头 Chromium 超时、并行时序偶现。先隔离单跑，再判断是不是自己引入的。
+- `pnpm check:local` 里的 gitleaks 步骤要求装 gitleaks（本机没装会直接报错）；`node scripts/audit-public.mjs --no-secrets` 可先跑文案部分（W33 起为 0 finding：分支自带的中文外层文档与 `start.mjs` 的中文提示按语言政策豁免，strays 测试夹具里的虚构家目录改成了审计占位符）。
 
 ## 文档现状
 
-根 README 的"目录结构/插件取舍"与 `apps/desktop/README.md` 写在 B7/B8 精简之前：Electron 主进程、`pnpm dev:desktop`、"留 42 删 132" 都不成立了（桌面包只剩 shell、chat 与它们依赖的 8 个模块）。以 `package.json` 的脚本与 `git diff baseline...HEAD` 为准。`packages/openfilm` 的 `build:native-preview` 指向已删脚本。
+曾记录于此的过时项（根 README 的目录结构/插件取舍、`apps/desktop/README.md` 的 Electron 段、`build:native-preview` 的指向）已在 W33 修正。目录以仓库现状与各目录 `codemap.md` 为准，行为以 `package.json` 的脚本与 `git diff baseline...HEAD` 为准。
 
 ## 查哪里
 

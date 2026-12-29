@@ -12,8 +12,8 @@ test('the entry file of a command line: quoted with spaces, or bare; nothing whe
 
 test('ps output: the node and python lines that say openfilm, with when each started; others left out', () => {
   const text = [
-    ' 11052 11296 Sat Dec 26 10:24:58 2026 /usr/local/bin/node /home/x/openfilm/packages/openfilm/studio/server/main.mjs',
-    '  2316 37812 Sun Dec  6 10:24:58 2026 node /home/x/openfilm/bin/openfilm.mjs film look',
+    ' 11052 11296 Sat Dec 26 10:24:58 2026 /usr/local/bin/node /home/name/openfilm/packages/openfilm/studio/server/main.mjs',
+    '  2316 37812 Sun Dec  6 10:24:58 2026 node /home/name/openfilm/bin/openfilm.mjs film look',
     '  5000     1 Sat Dec 26 10:24:58 2026 /usr/bin/python3.12 -m http.server openfilm-docs',
     '  5001     1 Sat Dec 26 10:24:58 2026 ffmpeg -i openfilm-demo.mp4',
     '  5002     1 Sat Dec 26 10:24:58 2026 /usr/local/bin/node /srv/other/app.mjs',
@@ -23,7 +23,7 @@ test('ps output: the node and python lines that say openfilm, with when each sta
   assert.deepEqual(rows.map((r) => r.pid), [11052, 2316, 5000]);
   assert.deepEqual(rows.map((r) => r.name), ['node', 'node', 'python3.12']);
   assert.equal(rows[0].ppid, 11296);
-  assert.equal(rows[0].entry, '/home/x/openfilm/packages/openfilm/studio/server/main.mjs');
+  assert.equal(rows[0].entry, '/home/name/openfilm/packages/openfilm/studio/server/main.mjs');
   assert.equal(rows[2].entry, '');
   assert.equal(new Date(rows[0].started).getFullYear(), 2026, 'lstart read as a date');
   assert.equal(new Date(rows[0].started).getHours(), 10);

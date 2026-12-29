@@ -42,8 +42,14 @@ const { values: opts } = parseArgs({
 const ROOT = resolve(opts.dir ?? join(import.meta.dirname, '..'));
 
 const SKIP_DIR = /(^|\/)(node_modules|dist|\.dev|\.release|\.git)\//;
-const LOCALE = /(^|\/)(i18n|locales)\/|\/whats-new\.ts$|\.(zh-CN|zh-TW|ja|ko|es)\.md$|(^|\/)(skills|manual|plugins)\/[^/]+\/openfilm\.json$|(^|\/)plugins\/[^/]+\/plugin\.json$|(^|\/)library\/(index|voices|tags|covers\/covers)\.json$|(^|\/)scripts\/library-voice-lines\.json$|\/src\/zh-script\.json$/;
-const TESTISH = /(\.test\.[cm]?[jt]sx?$|(^|\/)(test|tests|bench|fixtures?|__fixtures__)\/)/;
+/* This fork's own prose is in Chinese by instruction (2026-12-26): the root README and AGENTS.md, everything
+   under docs/, the per-directory codemap.md maps (W31), and the translated-word files upstream already had.
+   Code comments stay English. */
+const LOCALE = /(^|\/)(i18n|locales)\/|\/whats-new\.ts$|\.(zh-CN|zh-TW|ja|ko|es)\.md$|(^|\/)(skills|manual|plugins)\/[^/]+\/openfilm\.json$|(^|\/)plugins\/[^/]+\/plugin\.json$|(^|\/)library\/(index|voices|tags|covers\/covers)\.json$|(^|\/)scripts\/library-voice-lines\.json$|\/src\/zh-script\.json$|^docs\/|^AGENTS\.md$|^README\.md$|(^|\/)codemap\.md$/;
+/* What runs the checks is test data too: the unit tests and their fixtures (by folder, or a `.fixture.`
+   file), and the same for the e2e folder and the agent's eval (a person's words there are the data the
+   run is judged by). */
+const TESTISH = /(\.test\.[cm]?[jt]sx?$|\.fixture\.|(^|\/)(test|tests|bench|fixtures?|__fixtures__|eval|e2e)\/)/;
 
 /** A home folder with a real name in it; the placeholders docs and tests use are fine, and USER, which macOS writes in
     its own reports in place of the person's name. */
@@ -76,6 +82,7 @@ const ALLOWED = [
   { file: 'packages/openfilm/studio/server/brand-site.mjs', check: 'cjk', match: '官方网站|官方商城', why: "what a Chinese site's title adds to its name (official site, home page), taken off it" },
   { file: 'packages/openfilm/src/page-finds.mjs', check: 'cjk', match: /^\s*\[\/(?:\(\?:\^\|\\\.\)|\^v\\\.)[^/]+\$\/, \//, why: "the names Chinese sites put behind the title of each of their pages, taken off it" },
   { file: 'apps/web-host/lib/agent-context.mjs', check: 'cjk', match: /^\s*(zh|ja|ko): '/, why: "the note that asks an agent to reply in the person's language, written in it: in English it did not work (measured)" },
+  { file: 'apps/web-host/start.mjs', check: 'cjk', match: /./, why: 'the web edition\'s one command speaks to the person in Chinese, as the fork\'s user-facing words are' },
 ];
 
 const matches = (pattern, value) => (pattern instanceof RegExp ? pattern.test(value) : pattern === value);
@@ -142,10 +149,11 @@ function isProse(text) {
 
 /**
  * A relative path that leaves the repository. A test may name one to check it is refused; the lockfile's paths are
- * relative to each package, and pnpm writes them.
+ * relative to each package, and pnpm writes them. A markdown document may teach a command that walks up the tree:
+ * instruction, not a link.
  */
 function checkPath(file, n, line) {
-  if (TESTISH.test(file) || file === 'pnpm-lock.yaml') return;
+  if (TESTISH.test(file) || file === 'pnpm-lock.yaml' || /\.md$/.test(file)) return;
   for (const m of line.matchAll(/(?:\.\.\/)+[\w@.\-/]*/g)) {
     const target = resolve(ROOT, dirname(file), m[0]);
     if (target === ROOT || target.startsWith(ROOT + sep)) continue;

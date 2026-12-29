@@ -13,8 +13,7 @@
 
 ## 流程
 
-- `audit-public.mjs`（`pnpm audit:public`）扫全部 git 可提交文件，报 cjk/private/path/deps/secret 五类；**现状红**：分支自带中文文案（apps/agent/eval/prompts.jsonl、apps/web-host/start.mjs 等）与 `apps/web-host/lib/strays.test.mjs` 的 `/home/x` 夹具被判 finding。
-- `removed-check.mjs`：拿 `docs/removed-paths.txt` 对照 `git diff <base>` 删过的路径，有未登记的即 exit 1；`service-plugins.mjs [--write]` 从各服务插件 `<id>.mjs` 生成 plugin.json 的 `service` 声明——**现状红**：`scripts/service-plugins.mjs` 与 `e2e/studio/server/service-plugins.test.mjs` 仍 import 已删的 `studio/ui/src/i18n/{ja,ko,es}.ts`，报 `ERR_MODULE_NOT_FOUND`。
+- `audit-public.mjs`（`pnpm audit:public`）扫全部 git 可提交文件，报 cjk/private/path/deps/secret 五类，有 finding 即 exit 1；本分支设计如此的中文（根 README、AGENTS.md、`docs/`、各目录 `codemap.md`、`start.mjs` 的提示词）按语言政策豁免，`--no-secrets` 可跳过 gitleaks（W33 起 0 finding）。`service-plugins.mjs [--write]` 从各服务插件 `<id>.mjs` 生成 plugin.json 的 `service` 声明。
 - `library-voices.mjs`：带各家 API key 拉取/合成素材库配音（ElevenLabs/Inworld/Cartesia/Doubao）写 `library-voice-lines.json`；`model-weights.mjs` 导出模型权重文件名的正则，被 `check-pack.mjs` 用于 npm tarball 检查。
 
 ## 集成

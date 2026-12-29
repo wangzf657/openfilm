@@ -1,23 +1,20 @@
-# OpenFilm for desktop
+# OpenFilm desktop package
 
-Studio, with a chat beside it for Claude Code, Codex and the other agents, as an Electron app.
+The editor's shell page and the chat column beside it, plus the small pure-logic modules they (and their
+tests) still share. The Electron main process was removed in the desktop trim (B7/B8): the web edition
+(`apps/web-host/start.mjs`) serves the built shell to a browser, and there is no desktop app to run here.
 
-## Run from source
+- `shell/` — the shell page: upstream Studio's App as it is, the chat mounted beside it, and the two bridges
+  (`bridge.desktop.ts` unchanged; `bridge.web.ts` puts a shim on `window.openfilmNative` for a plain browser,
+  W3). `node apps/web-host/start.mjs` serves its build (`shell/dist/`) as the editor.
+- `chat/` — the chat column (React): conversations, turn streams, the composer, reference pills.
+- `src/` — the main process's pure helpers that remain in use (agent definitions, browser policy, session
+  navigation, page zoom, and the like), imported by the shell/chat and covered by their own tests.
 
 ```sh
-npm start            # builds the window's page, then runs the app as "OpenFilm Dev"
-npm test
-npm run typecheck
+pnpm --filter @openfilm/desktop test        # node --test src/*.test.mjs + shell/bridge-web-protocol.test.mjs
+pnpm --filter @openfilm/desktop typecheck   # tsc -p chat && tsc -p shell
+pnpm --filter @openfilm/desktop build:shell # vite build (part of the repository's pnpm build)
 ```
 
-Run from source, the app is its own "OpenFilm Dev": its own name, data folder, Studio home and port, so it never
-shares anything with an installed OpenFilm. Its renamed copy of Electron lives in `.dev/` (git-ignored).
-
-Codex, Claude Code, the other agents, your own key, and Studio with your own media keys all work.
-
-## Builds
-
-`npm run release` builds the app into `.release/` (git-ignored). Without `OPENFILM_SIGN_IDENTITY` and `APPLE_TEAM_ID`
-it is unsigned. Like a run from source, it never looks for updates: the feed comes from the `openfilm` package's
-`product.json`, empty in the repository. Official builds, signed, notarized and
-published, are produced by the project's release pipeline; see packages/openfilm/TRADEMARK.md before distributing a build of your own.
+TRADEMARK questions: see packages/openfilm/TRADEMARK.md.

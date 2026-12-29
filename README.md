@@ -8,7 +8,7 @@ OpenFilm 让任何编程智能体都能做视频，再配上编辑器，它做�
 - **指着说。** 一个片段、某一刻、时间线上的一段、画面里的一块、一句字幕、画布上的一张卡片。指给它，说你想怎么改，智能体就知道你说的是哪里。
 - **亲手改。** 镜头里的任何元素都能移动、缩放、旋转，改文字，改样式，加动画；时间线上能剪短、分割、调换顺序，改速度、音量和淡入淡出，裁剪画面、调色、抠像，改字幕和配音。你的改动写进同一份文件，智能体会在此基础上接着做。
 
-这个分支是 OpenFilm 的 **Web 版**：不装桌面应用，在本机起两个服务（Studio 和 Python 智能体服务），用普通浏览器打开页面使用。内核、Studio 和自带的工作台插件沿用上游（openfilm 0.5.8，提交 156f9320），对上游代码的每一处改动都登记在 `docs/web-patches.md`。桌面应用的 Electron 部分和一批外部服务插件还在仓库里，去留等评审（见“登记与结论文档”）。
+这个分支是 OpenFilm 的 **Web 版**：不装桌面应用，在本机起两个服务（Studio 和 Python 智能体服务），用普通浏览器打开页面使用。内核、Studio 和自带的工作台插件沿用上游（openfilm 0.5.8，基线 `baseline` = 156f9320），对上游代码的每一处改动都登记在 `docs/web-patches.md`；从上游删掉的每条路径登记在 `docs/removed-paths.txt`（B7/B8 已把桌面主进程与原生预览删净，`apps/desktop/` 只剩外壳、聊天列和它们依赖的几个纯逻辑模块）。
 
 ## 启动
 
@@ -82,10 +82,10 @@ node apps/web-host/start.mjs --smoke
 | `apps/agent/` | Python 智能体服务（deepagents）：一个项目一个智能体，在项目文件夹里跑 `openfilm` 命令做片。`app/` 是服务本体（`agent.py` 智能体，`main.py` 接口与回合，`prompt.py` 系统提示词，`sandbox.py` 命令沙箱，`confirm.py` 哪些操作要先问人），`tests/` 是它的测试，`eval/` 是 20 条对照提示词和跑批脚本 |
 | `apps/desktop/shell/` | 外壳页面：Studio 界面加聊天列的容器。`bridge.web.ts` 是 Web 桥，把桌面主进程的接口接到 HTTP 上，其余复用上游的 `bridge.desktop.ts`；构建产物 `shell/dist/` 由宿主交给浏览器 |
 | `apps/desktop/chat/` | 聊天列（React）：对话、提问、工具调用的展示 |
-| `apps/desktop/` 的其余部分 | 上游桌面应用的 Electron 部分（主进程 `src/`、打包 `build/`、`scripts/`、Bench `bench/`、`extension/`）。Web 版不用，评审后瘦成只含外壳与聊天的纯 Web 包 |
-| `packages/openfilm/` | 内核：`bin/`（`openfilm` 命令行）、`src/`（做片的库：渲染、导出、素材库、技能……）、`studio/`（Studio 的服务端与界面）、`library/`（素材库的数据）。`rust/` 是桌面版的原生预览，Web 版不用 |
+| `apps/desktop/` 的其余部分 | 桌面包瘦身后留下的纯逻辑模块（`src/`：代理定义、浏览器策略、会话导航、页面缩放等八个模块），外壳与聊天列还在引，它们自己的测试也在 |
+| `packages/openfilm/` | 内核：`bin/`（`openfilm` 命令行）、`src/`（做片的库：渲染、导出、素材库、技能……）、`studio/`（Studio 的服务端与界面）、`library/`（素材库的数据）。`rust/` 是编到 wasm 的三个核心小件 |
 | `packages/shared/` | 内核、Studio 与插件共用的小模块（回合与活动事件的形状、提示词引用、标题……） |
-| `plugins/` | Studio 的插件，每个一个文件夹。自带的工作台：`film`（`film.html` 的读写、播放与渲染）、`cut`（剪辑工作台：画面、时间线、导出）、`canvas`（画布：构思与素材摆在板上）、`sound`（对白修复与混音）、`avatar`（数字人）、`screening`（放映：看片、指着说）、`media`（项目素材与素材库）；另有 `local-tts`（本地配音，不用密钥）和 `web-host`。其余是连接外部服务的插件，去留等评审（计划留 42、删 132）。怎么写插件见 `plugins/README.md` |
+| `plugins/` | Studio 的插件，每个一个文件夹（183 个）。自带的工作台：`film`（`film.html` 的读写、播放与渲染）、`cut`（剪辑工作台：画面、时间线、导出）、`canvas`（画布：构思与素材摆在板上）、`sound`（对白修复与混音）、`avatar`（数字人）、`screening`（放映：看片、指着说）、`media`（项目素材与素材库）；另有 `local-tts`（本地配音，不用密钥）和 `web-host`（Web 版的宿主接口）。其余约 170 个是连接外部服务的瘦连接器（清单 + `mcp.json` + 图标），原样保留。怎么写插件见 `plugins/README.md` |
 | `e2e/` | 端到端测试（Playwright）。`src/` 和 `studio/` 是上游的：装好插件的 Studio 和 `openfilm` 命令；`web-host/` 是 Web 版的：`smoke-turn.mjs`（上面那次冒烟） |
 | `scripts/` | 仓库一级的检查脚本，见下表 |
 | `docs/` | Web 版的登记与结论文档（见下文），以及上游的设计说明 `docs/design/` |

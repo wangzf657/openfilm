@@ -32,7 +32,7 @@
 
 ## 智能体往错的地方写文件（不是宿主的，记下来）
 
-- 【实测】几批冒烟里，模型往项目之外写过：`%TEMP%\oflook\` 里的检查图、`D:\` 根目录和 `C:\Users\Administrator\` 下的预览帧、`D:\` 根目录的空文件夹（`demo 7`、`demo7`、`title`）。都核对过创建时间和大小，是那几次留下的，已删；`%TEMP%\demo-sheet.png` 被其中一次覆写，原来那张找不回来。
+- 【实测】几批冒烟里，模型往项目之外写过：`%TEMP%\oflook\` 里的检查图、`D:\` 根目录和 `C:\Users\<用户名>\` 下的预览帧、`D:\` 根目录的空文件夹（`demo 7`、`demo7`、`title`）。都核对过创建时间和大小，是那几次留下的，已删；`%TEMP%\demo-sheet.png` 被其中一次覆写，原来那张找不回来。
 - 【推断】原因：模型的文件工具（`read_file`、`ls`）把 `/` 当作 `D:\`（`ls /workspace` 列出的是 `D:\workspace`），而 `execute` 是 Git Bash（`/tmp` 是 `%TEMP%`，`/d/…` 是 D 盘）。同一张图在一个工具里写得出来、在另一个工具里读不到，模型就到处复制。这是上游智能体在 Windows 上的事，S、A 两部分不改，记给 A7、A10。
 - 上午的运行留下过同类的东西，这次没动（不是这次任务起的，留给你定）：`D:\workspace\look.png`、`D:\workspace\look_small.jpg`，`%TEMP%\look.jpg`、`look.png`，`%TEMP%\oflook\` 里的 `look.png`、`moments.png`，`D:\` 根目录下的 `.openfilm`、`assets`、`c`、`d`、`mnt`、`temp`、`timelines` 七个文件夹和 `C:\temp`——创建时间都在 12-26 10:23–13:01 之间。
 

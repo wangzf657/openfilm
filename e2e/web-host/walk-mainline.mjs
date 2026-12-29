@@ -411,9 +411,10 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
 
   await row('b8', '智能体交互：提问卡片、命令确认、停止', async ({ step, mark }) => {
     let said = '';
-    /* 提问与确认的回合在本走查环境的无头浏览器里反复崩掉渲染进程（09 记录），全部放进一个
-       独立的浏览器实例：崩了也带不走主线，证据按走到的那步记。先走不中断的「停止」，最脆的
-       「确认」放最后 */
+    /* Turns holding a question or a confirmation kept crashing the headless renderer in this
+       walkthrough's browser (09's record), so they all run in a browser instance of their own:
+       a crash there cannot take the mainline down, and the evidence is what step was reached.
+       The unattended「stop」goes first, the most fragile「confirm」last */
     const sandbox = await chromium.launch({ headless: process.env.WALK_HEADFUL !== '1', args: ['--use-angle=swiftshader'] });
     try {
       const page2 = await (await sandbox.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
@@ -453,7 +454,7 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
         try {
           await page2.locator('[role=alertdialog]:visible').first().waitFor({ state: 'visible', timeout: 120000 });
           card = true;
-        } catch { /* 未出现：与提问卡同因（09 记录） */ }
+        } catch { /* never showed: the same cause as the question card (09's record) */ }
         said = `${said}；确认${card ? '卡出现' : '卡未出现'}`;
         await page2.screenshot({ path: join(outDir, 'b8-2-confirm.png'), timeout: 15000 }).catch(() => {});
         if (card) {
@@ -483,16 +484,16 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await conversationReady();
       await click('[data-composer-add]');
       const chooser = page.waitForEvent('filechooser', { timeout: 15000 }).catch(() => null);
-      await clickText('添加文件'); /* 主菜单项：进附件页 */
-      await clickText('上传到项目'); /* 这一颗打开页面文件选择器 */
+      await clickText('添加文件'); /* the menu's main item: into the attachments page */
+      await clickText('上传到项目'); /* this one opens the page's own file picker */
       const got = await chooser;
       if (got) await got.setFiles(asset);
       else {
-        /* 本环境的无头浏览器对隐藏 input 的程序点击不出选择器：直接给同一颗 input 设文件，
-            下游 onChange 与点选完全一致 */
+        /* this headless browser brings no picker for a programmatic click on a hidden input: hand the
+           same input its file directly, downstream onChange exactly as a click's */
         await page.setInputFiles('input[type=file]', asset);
       }
-      await page.waitForTimeout(10000); /* 37 MB 在编辑器安定下来之前先走一会儿 */
+      await page.waitForTimeout(10000); /* 37 MB: let the editor settle before walking on */
       await click('[data-prompt-editor]', 30000);
       await page.keyboard.type('附件收到了吗？只回答收到或没收到。');
       await page.keyboard.press('Enter');
@@ -500,7 +501,7 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await turnIdle(300000);
     });
     await step('输入 @ 引用素材', async () => {
-      await click('[data-prompt-editor]', 8000).catch(() => { /* 编辑器上一回合的附件条还在安定：不拦路 */ });
+      await click('[data-prompt-editor]', 8000).catch(() => { /* the last turn's attachment strip is still settling: not in the way */ });
       await page.keyboard.type('@');
       await page.waitForTimeout(1500);
       await page.keyboard.press('Escape');
@@ -508,7 +509,7 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
     let branchSaid = '';
     await step('更多菜单 → 历史会话、创建分支', async () => {
       await click('[data-conversation-more]', 8000).catch(() => {});
-      /* 「更多」先给一个普通菜单；data-conversation-menu 只在历史会话的 dialog 上 */
+      /* 「more」hands out a plain menu first; data-conversation-menu only on a history session's dialog */
       await clickText('历史会话', true, 6000).catch(() => {});
       if (await count('[data-conversation-menu]:visible')) {
         await page.screenshot({ path: join(outDir, 'b9-1-history.png'), timeout: 15000 }).catch(() => {});
