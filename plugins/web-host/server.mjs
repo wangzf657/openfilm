@@ -402,7 +402,7 @@ export default (studio) => {
          shapes below, read as the whole file. */
       const range = byteRange(req.headers.range, stat.size);
       if (range && range[1] < range[0]) {
-        res.writeHead(416, { 'content-range': `bytes */${stat.size}`, accept: 'bytes' });
+        res.writeHead(416, { 'content-range': `bytes */${stat.size}`, 'accept-ranges': 'bytes' });
         res.end();
         return undefined;
       }
