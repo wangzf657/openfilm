@@ -6,7 +6,7 @@
   "description": "OpenFilm's shell and chat page: the Studio shell that runs in a plain browser over the web host, and the chat beside it. The Electron main process left with the desktop trim (B7); the page code is shared with the web host.",
   "scripts": {
     "build:shell": "vite build --config shell/vite.config.ts",
-    "test": "node --test src/*.test.mjs shell/bridge-web-protocol.test.mjs",
+    "test": "node --test src/*.test.mjs shell/bridge-web-protocol.test.mjs shell/bridge-web-stream.test.mjs",
     "typecheck": "tsc -p chat && tsc -p shell"
   },
   "dependencies": {

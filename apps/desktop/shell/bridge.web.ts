@@ -14,7 +14,7 @@
  * what Studio does wherever there are no tabs.
  */
 import type { HostAgent, HostConversationEdit, HostConversationList, HostProjectConversations } from 'openfilm/studio-ui/lib/host.ts';
-import { createLineSplitter, parseEvent, toShellEvent } from './bridge-web-protocol.mjs';
+import { createAgentStreams } from './bridge-web-stream.mjs';
 
 type Listener<T> = (value: T) => void;
 type Stop = () => void;
@@ -123,98 +123,14 @@ const agentEvents = new Set<Listener<AgentEvent>>();
     `awaiting` when the turn stopped at a question (the answer continues it — no done until then) */
 const sessions = new Map<string, { thread: string; cwd: string; turn?: string; awaiting?: boolean }>();
 
-/** Reads the Python service's NDJSON event stream and tells it to the page as the shell's events. */
-async function pump(key: string, res: Response, turnId: string | null): Promise<{ ok: boolean; stopReason?: string; error?: string }> {
-  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
-  let failure: string | undefined;
-  let sawDone = false; // the service's own done: this stream's turn really finished (a suspend ends without one)
-  const lines = createLineSplitter((line: string) => {
-    const e = parseEvent(line) as Record<string, unknown> | null;
-    if (!e) return;
-    // the plain event as the shell says it (the same mapping the C6 fixture holds the shim to)
-    const said = toShellEvent(key, e);
-    if (said.sawDone) sawDone = true;
-    if (said.failure !== undefined) failure = said.failure;
-    if (said.awaiting) {
-      // the turn stopped at a question or a confirmation: the answer resumes it on the same session
-      // key, and the done comes only when that continuation ends (the desktop's process stays alive
-      // through a question — this is the same lifetime, over two HTTP streams)
-      const session = sessions.get(key);
-      if (session) session.awaiting = true;
-    }
-    for (const one of said.emit) for (const listener of [...agentEvents]) listener(one as AgentEvent);
-  });
-  let broke: unknown;
-  for (;;) {
-    const { done, value } = await reader.read().catch((e: unknown) => { broke = e; return { done: true, value: undefined as string | undefined }; });
-    if (done) break;
-    if (value) lines.push(value);
-  }
-  const session = sessions.get(key);
-  /* a stream that broke (the connection dropped, the service gone) is a failed turn, not a quiet end:
-     without this the page saw `done ok` and kept the turn as if it had finished. A turn already holding
-     at a question stays held — its answer's stream continues it. */
-  if (failure === undefined && broke !== undefined && !(session?.awaiting && !sawDone)) {
-    failure = broke instanceof Error ? broke.message : String(broke ?? 'the stream broke');
-  }
-  if (failure !== undefined) {
-    if (session) session.awaiting = undefined;
-    for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: turnId ?? '', ok: false, error: failure });
-    return { ok: false, error: failure };
-  }
-  /* suspended (this stream stopped at a question): no done — the answer's stream ends the turn */
-  if (session?.awaiting && !sawDone) return { ok: true as const, stopReason: 'end_turn' };
-  if (session) session.awaiting = undefined;
-  for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: turnId ?? '', ok: true, stopReason: 'end_turn' });
-  return { ok: true, stopReason: 'end_turn' };
-}
-
-/** One turn to the agent, through the host. `text` may be '' when an answer resumes a question.
-    `turnId`: the chat's turn — the model-call log lands beside that turn's journal (W3-8). */
-async function turn(key: string, text: string, images?: Array<{ data: string; mimeType: string }> | undefined, resume?: Record<string, unknown>, turnId?: string) {
-  const session = sessions.get(key);
-  if (!session) return { ok: false as const, error: 'no session' };
-  /* the ask itself may fail (the host gone, the network down): the page sees a failed turn, not an
-     exception nothing answers — the same shape an answer's failure takes */
-  const said = await fetch(`${API}/turns`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ project: session.cwd, thread: session.thread, text, ...(images?.length ? { images } : {}), ...(resume ?? {}), ...(turnId ? { turn: turnId } : {}) }),
-  }).catch((e) => e);
-  if (!(said instanceof Response) || !said.ok) {
-    const detail = said instanceof Response ? await said.json().catch(() => ({})) as { error?: string } : {};
-    const error = detail.error ?? (said instanceof Response ? `the agent service answered ${said.status}` : String((said as Error)?.message ?? 'the turn did not go out'));
-    for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
-    return { ok: false as const, error };
-  }
-  return pump(key, said, session.turn ?? null);
-}
-
-/** An interrupted turn ends without a done (the answer continues it); leaving or stopping it must
-    still resolve the run waiting on it, as the desktop's stop does. */
-function releaseAwaiting(key: string, stopReason: string) {
-  const session = sessions.get(key);
-  if (!session?.awaiting) return;
-  session.awaiting = undefined;
-  for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: true, stopReason });
-}
-
-/** An answer (or a command confirmation) to the interrupted turn: the service resumes it. The page's
-    turn marker does not move — the resumed stream's events carry the same session key. */
-async function answer(key: string, rest: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
-  const session = sessions.get(key);
-  if (!session) return { ok: false, error: 'no session' };
-  const said = await fetch(`${API}/answer`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ thread: session.thread, ...rest }),
-  }).catch((e) => e);
-  if (!(said instanceof Response) || !said.ok) {
-    const detail = said instanceof Response ? await said.json().catch(() => ({})) as { error?: string } : {};
-    const error = detail.error ?? (said instanceof Response ? `the agent service answered ${said.status}` : String(said?.message ?? 'the answer did not go out'));
-    for (const listener of [...agentEvents]) listener({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
-    return { ok: false, error };
-  }
-  return pump(key, said, session.turn ?? null);
-}
+/** Reads the Python service's NDJSON event streams and tells them to the page as the shell's events.
+    The turn's own lifetime rides there too (a suspension holds the prompt's promise until the answer's
+    stream ends — the module's header says why). */
+const streams = createAgentStreams({
+  api: API,
+  sessions,
+  emit: (e) => { for (const listener of [...agentEvents]) listener(e as AgentEvent); },
+});
 
 /* ── the preload shim ─────────────────────────────────────────────────────────── */
 
@@ -360,25 +276,18 @@ const native = {
     prompt: async (key: string, text: string, meta?: { turnId?: string }, images?: Array<{ data: string; mimeType: string }>) => {
       const session = sessions.get(key);
       if (session && meta?.turnId) session.turn = meta.turnId;
-      return turn(key, text, images, undefined, meta?.turnId);
+      return streams.turn(key, text, images, meta?.turnId);
     },
     running: async () => [],
     ack: async () => ({ ok: true }),
     adopt: async () => ({ ok: true }),
-    cancel: async (key: string) => {
-      const session = sessions.get(key);
-      if (session) {
-        void call('/cancel', { thread: session.thread }).catch(() => {});
-        releaseAwaiting(key, 'cancelled');
-      }
-      return { ok: true };
-    },
+    cancel: (key: string) => streams.cancel(key),
     setOption: async () => ({ ok: false, error: 'the web edition has no session options yet' }),
     /* the answers name their thread: the service keeps the interrupted turn under it and resumes (A2 #1 —
        without it /answer answered 422 and the failure was swallowed) */
-    answerPermission: async (key: string, requestId: string, optionId: string | null) => answer(key, { requestId, permission: optionId }),
-    answerQuestion: async (key: string, requestId: string, answers: Record<string, unknown> | null) => answer(key, { requestId, answers }),
-    close: async (key: string) => { releaseAwaiting(key, 'cancelled'); sessions.delete(key); return { ok: true }; },
+    answerPermission: async (key: string, requestId: string, optionId: string | null) => streams.answer(key, { requestId, permission: optionId }),
+    answerQuestion: async (key: string, requestId: string, answers: Record<string, unknown> | null) => streams.answer(key, { requestId, answers }),
+    close: async (key: string) => { streams.releaseAwaiting(key, 'cancelled'); sessions.delete(key); return { ok: true }; },
     onEvent: (cb: (e: AgentEvent) => void): Stop => { agentEvents.add(cb); return () => { agentEvents.delete(cb); }; },
   },
   chat: {
