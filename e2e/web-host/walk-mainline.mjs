@@ -197,7 +197,10 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
   /* ── the rows, in the order a person meets them ───────────────────────────────── */
 
   await row('b1', '新建项目、导入本地素材（页面文件选择器）、封面、从侧栏打开', async ({ step, mark }) => {
-    await step('首页', async () => { await go('/'); await waitFor('[data-home-blank]'); });
+    /* the host's cover answers queue behind the media work of every project on this machine: with
+       20 projects on disk a shelf item can stay invisible past 15 s (W37's two b1 failures), so the
+       home and the cover dialog wait it out instead of a fixed short wait */
+    await step('首页', async () => { await go('/'); await waitFor('[data-home-blank]', 60000); });
     await step('新建空白项目', async () => {
       await click('[data-home-blank]');
       await waitFor('[data-prompt-editor]');
@@ -237,18 +240,19 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
     });
     await step('封面：模板「大字标题」→ 设为封面', async () => {
       await click('[data-cover-tile]');
-      await page.waitForTimeout(1200);
-      await clickText('大字标题');
-      await clickText('设为封面');
+      await clickText('大字标题', true, 60000);
+      await clickText('设为封面', true, 30000);
       await page.waitForTimeout(800);
       await page.keyboard.press('Escape');
     });
     await step('回首页再从侧栏打开这个项目', async () => {
       await openSidebar();
       await click('[data-navigation-page=home]');
-      await page.waitForTimeout(1500);
-      await click(`[data-navigation-project="${projectId}"]`);
-      await waitFor('[data-prompt-editor]');
+      /* the sidebar's project list rides the same busy host (see the first step's note): a fixed
+         1.5 s and a 15 s click both missed it with 20 projects on this machine (W37) */
+      await page.waitForFunction((id) => document.querySelector(`[data-navigation-project="${id}"]`), projectId, { timeout: 60000, polling: 1000 }).catch(() => {});
+      await click(`[data-navigation-project="${projectId}"]`, 60000);
+      await waitFor('[data-prompt-editor]', 60000);
       await page.waitForTimeout(3000);
     });
   });
@@ -696,7 +700,7 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
   await row('b1-out', '删掉走查建的项目', async ({ step }) => {
     await step('侧栏右键 → 移除项目', async () => {
       await go('/');
-      await waitFor('[data-home-blank]', 20000);
+      await waitFor('[data-home-blank]', 60000);
       await openSidebar();
       await page.locator(sel(`[data-navigation-project="${projectId}"]`)).click({ button: 'right' });
       await page.locator('#ctxmenu-remove').click({ timeout: 10000 });
