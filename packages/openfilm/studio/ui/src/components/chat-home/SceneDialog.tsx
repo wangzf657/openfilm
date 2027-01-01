@@ -50,7 +50,7 @@ function Inside({ card: { scene, look, pasted: link = '' }, held, onBegun, stand
   const [title = '', gist = '', lineName = t('chatHome.templateLine'), example = t('chatHome.templateExample')] = scene.words[language] ?? scene.words.en ?? [];
 
   /* what its film is made from, got while this is read: it is there the moment the button is pressed */
-  useLibraryIndex();
+  useLibraryIndex(false, 'home');
   const template = scene.template ? itemByCid(`template/${scene.template}`) : null;
   const places = template ? placesOf(template) : 0;
   const tune = template?.music ?? (scene.music ? itemByCid(`music/${scene.music}`)?.id : undefined);

@@ -21,7 +21,7 @@ export function Cover({ poster, film, playing, children }: { poster?: string | u
 }
 
 export function Shown({ scene, ...sample }: Omit<SampleProps, 'shows'> & { scene: Scene }) {
-  useLibraryIndex();
+  useLibraryIndex(false, 'home');
   if (!scene.template) return <Sample shows={scene.shows} {...sample} />;
   const item = itemByCid(`template/${scene.template}`);
   return item ? <Cover poster={posterUrl(item)} film={previewUrl(item)} playing={sample.playing ?? false} /> : null;

@@ -82,7 +82,7 @@ const POPULAR = 16;
 export function useThings(day: Date, keeps: Keeps): Things {
   const t = useT();
   const language = useLanguage();
-  const read = useSkills(), skills = read ?? NONE, plugins = usePlugins(), index = useLibraryIndex(), waiting = !usePluginsKnown() || !read;
+  const read = useSkills(), skills = read ?? NONE, plugins = usePlugins(), index = useLibraryIndex(false, 'home'), waiting = !usePluginsKnown() || !read;
   const skillWords = useSkillWords(), pluginWords = usePluginWords();
   /* nothing of the library has come to this computer yet, a first start on a slow network: it is asked for again */
   const away = Boolean(index?.away);

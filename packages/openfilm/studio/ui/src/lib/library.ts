@@ -183,14 +183,24 @@ onParts(() => {
   for (const fn of listeners) fn();
 });
 
-export function readIndex(): Promise<LibraryIndex | null> {
-  if (index && Date.now() - readAt < (index.away ? 4000 : 60_000)) return Promise.resolve(index);
-  reading ??= fetch('/api/library', { cache: 'no-store' })
+/** How much of the index a surface needs: `home` only the templates the home's cards show (the whole
+    index is 9.4 MB of sounds, music and stickers the welcome page never opens — W38), `full` all. */
+export type LibraryDepth = 'home' | 'full';
+/** Whether what is held answers `depth` (a slim read answers `home`, only a whole one `full`). */
+const whole = () => Boolean(index && !(index as HeldIndex).slim);
+/** The index as the server keeps it, with the page's own mark that a slim read stands in for the whole. */
+type HeldIndex = LibraryIndex & { slim?: boolean };
+
+export function readIndex(depth: LibraryDepth = 'full'): Promise<LibraryIndex | null> {
+  if (index && Date.now() - readAt < (index.away ? 4000 : 60_000) && (depth === 'home' || whole())) return Promise.resolve(index);
+  reading ??= fetch(`/api/library${depth === 'home' ? '?slim=1' : ''}`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
-    .then((body: LibraryIndex | null) => {
+    .then((body: HeldIndex | null) => {
       if (body && Array.isArray(body.items)) {
+        if (depth === 'home' && index && whole()) return index; // the whole one is held; the slim one says nothing new
         withLookFilters(body.items);
         for (const item of body.items) item.name = NAMES[item.cid ?? ''] ?? item.name;
+        body.slim = depth === 'home' ? true : undefined;
         index = body;
         readAt = Date.now();
         for (const fn of listeners) fn();
@@ -201,21 +211,22 @@ export function readIndex(): Promise<LibraryIndex | null> {
 }
 
 /** Asked for again, for whoever waits for it to come at all (`away`). */
-export const readLibraryAgain = (): void => { void readIndex(); };
+export const readLibraryAgain = (): void => { void readIndex(index && !(index as HeldIndex).slim ? 'full' : 'home'); };
 
-/** The library's index, once read (null before). */
-export function useLibraryIndex(refresh = false): LibraryIndex | null {
+/** The library's index, once read (null before). A surface that opens the library's shelves needs `full`
+    (the default); the home's cards need only `home` — the whole index rides in when a shelf opens. */
+export function useLibraryIndex(refresh = false, depth: LibraryDepth = 'full'): LibraryIndex | null {
   const seen = React.useSyncExternalStore(
     (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
     () => index,
     () => index,
   );
   React.useEffect(() => {
-    void readIndex();
+    void readIndex(depth);
     if (!refresh) return;
-    const timer = window.setInterval(() => { if (!document.hidden) void readIndex(); }, 60_000);
+    const timer = window.setInterval(() => { if (!document.hidden) void readIndex(depth); }, 60_000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, depth]);
   return seen;
 }
 

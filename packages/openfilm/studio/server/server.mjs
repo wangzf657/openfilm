@@ -1098,9 +1098,13 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
     if (parts[0] === 'library') {
       if (parts.length === 1 && req.method === 'GET') {
         /* as it was read last, at once (the next to ask has what is new): a page asks each time it opens, and would
-           wait for the network with the whole library here */
+           wait for the network with the whole library here. `?slim=1` gives only what the home's cards look up by
+           id (their template covers, a card's music): 1.2 MB of the whole index's 9.4 MB of sounds, music and
+           stickers, which the shelves read when the library opens (W38) */
         await catalogNow();
-        return json(res, 200, libraryIndex());
+        const said = /** @type {{ packs?: unknown[], items: Array<{ cat?: string }> }} */ (libraryIndex());
+        if (url.searchParams.get('slim')) return json(res, 200, { ...said, packs: [], items: said.items.filter((item) => item.cat === 'template' || item.cat === 'music') });
+        return json(res, 200, said);
       }
       if (parts[1] === 'voices' && parts.length === 2 && req.method === 'GET') return json(res, 200, withPairs(libraryVoices(), listProviders()));
       if (parts[1] === 'file' && parts.length === 2 && req.method === 'GET') {
