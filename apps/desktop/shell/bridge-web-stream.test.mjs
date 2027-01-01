@@ -161,3 +161,60 @@ test('an answer that asks again chains the hold to the turn’s real end', async
   await streams.answer('k', { requestId: 'r2', answers: { q1: { text: '确定' } } });
   assert.deepEqual(await run, { ok: true, stopReason: 'end_turn' }, 'the last stream’s end resolves the whole chain');
 });
+
+test('a held question is stashed on the session and cleared when it is settled', async () => {
+  const routes = new Map([
+    ['/api/plugins/web-host/turns', [ndjson([
+      { kind: 'question', requestId: 'r1', message: '？', questions: [{ id: 'q1', question: '？' }] },
+      { kind: 'suspended' },
+    ])]],
+    ['/api/plugins/web-host/answer', [ndjson([{ kind: 'done', ok: true }])]],
+  ]);
+  const sessions = new Map([['k', { thread: 't1', cwd: 'C:/proj', turn: 'turn-1' }]]);
+  const kept = [];
+  const events = [];
+  const streams = createAgentStreams({
+    api: '/api/plugins/web-host',
+    fetch: stubFetch(routes).fetch,
+    sessions,
+    emit: (e) => events.push(e),
+    keep: () => kept.push([...sessions.entries()].filter(([, s]) => s.awaiting && s.pending)),
+  });
+  const run = streams.turn('k', '问一下', undefined, 'turn-1');
+  await new Promise((r) => setTimeout(r, 50));
+  const held = sessions.get('k');
+  assert.equal(held?.awaiting, true, 'the session holds at the question');
+  assert.equal(held?.pending?.kind, 'question', 'the question is stashed for a reload to rebuild the card from');
+  assert.equal(held?.pending?.requestId, 'r1');
+  assert.ok(kept.length > 0, 'the bridge was told to carry the held session over a reload');
+
+  await streams.answer('k', { requestId: 'r1', answers: { q1: { text: '横屏' } } });
+  await run;
+  assert.equal(sessions.get('k')?.pending, undefined, 'answered: the stash clears');
+  assert.equal(sessions.get('k')?.awaiting, undefined);
+});
+
+test('a cancel clears the stash; a failed stream clears it too', async () => {
+  const failing = async function* () {
+    const enc = new TextEncoder();
+    yield enc.encode(`${JSON.stringify({ kind: 'question', requestId: 'r1', questions: [{ id: 'q1', question: '？' }] })}\n`);
+    yield enc.encode(`${JSON.stringify({ kind: 'suspended' })}\n`);
+    throw new Error('connection dropped');
+  };
+  const sessions = new Map([['k', { thread: 't1', cwd: 'C:/proj', turn: 'turn-1' }]]);
+  const streams = createAgentStreams({
+    api: '/api/plugins/web-host',
+    fetch: async () => new Response(failing()),
+    sessions,
+    emit: () => {},
+    keep: () => {},
+  });
+  const run = streams.turn('k', '问一下', undefined, 'turn-1');
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(sessions.get('k')?.pending?.kind, 'question');
+  // a stream that broke while already holding stays held (the answer may still resume it)
+  assert.equal(sessions.get('k')?.awaiting, true);
+  await streams.cancel('k');
+  assert.equal(sessions.get('k')?.pending, undefined, 'cancelled: the stash clears with the hold');
+  await run;
+});

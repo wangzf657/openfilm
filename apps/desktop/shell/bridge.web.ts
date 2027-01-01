@@ -118,10 +118,32 @@ const rosterSignal = signal<readonly unknown[]>(roster);
 type AgentEvent = Record<string, unknown> & { key: string; kind: string };
 /** the chat's slash menu reads own.skills, so the shape must be whole (app-bridge.ts SkillListing) */
 type SkillListingLike = { openfilm: unknown[]; own: { agent: string; filtered: boolean; skills: unknown[] }; mine: string };
+type AgentSession = { thread: string; cwd: string; turn?: string; awaiting?: boolean; pending?: AgentEvent };
 const agentEvents = new Set<Listener<AgentEvent>>();
 /** sessions opened here, by key: the thread the Python service resumes, the turn running, if any;
-    `awaiting` when the turn stopped at a question (the answer continues it — no done until then) */
-const sessions = new Map<string, { thread: string; cwd: string; turn?: string; awaiting?: boolean }>();
+    `awaiting` when the turn stopped at a question (the answer continues it — no done until then),
+    `pending` the question/confirmation card it stopped at (what the card is rebuilt from after a reload) */
+const sessions = new Map<string, AgentSession>();
+/** The sessions this page holds, carried over a reload in this tab's sessionStorage: a question held
+    when the person refreshes must come back as a card (the desktop's shell keeps its process and
+    replays its events; the page has no process, so the stashed event rides the storage instead).
+    Finished sessions drop out — only a held one has a card to rebuild. */
+const SESSIONS_KEY = 'openfilm.agent-sessions';
+function keepSessions() {
+  try {
+    const held = [...sessions.entries()].filter(([, s]) => s.awaiting && s.pending && s.turn);
+    sessionStorage.setItem(SESSIONS_KEY, JSON.stringify(held));
+  } catch { /* storage refused: the card then just does not survive a reload, as before W37 */ }
+}
+(function restoreSessions() {
+  try {
+    const raw = sessionStorage.getItem(SESSIONS_KEY);
+    if (!raw) return;
+    for (const [key, session] of JSON.parse(raw) as Array<[string, AgentSession]>) {
+      if (session?.thread && session.cwd && session.pending) sessions.set(key, session);
+    }
+  } catch { /* unreadable storage: nothing to restore */ }
+})();
 
 /** Reads the Python service's NDJSON event streams and tells them to the page as the shell's events.
     The turn's own lifetime rides there too (a suspension holds the prompt's promise until the answer's
@@ -129,6 +151,7 @@ const sessions = new Map<string, { thread: string; cwd: string; turn?: string; a
 const streams = createAgentStreams({
   api: API,
   sessions,
+  keep: keepSessions,
   emit: (e) => { for (const listener of [...agentEvents]) listener(e as AgentEvent); },
 });
 
@@ -268,6 +291,7 @@ const native = {
       const key = crypto.randomUUID();
       const thread = resume ?? crypto.randomUUID();
       sessions.set(key, { thread, cwd });
+      keepSessions();
       return { ok: true as const, key, info: {
         sessionId: thread, resumed: Boolean(resume), steering: false, /* A2: the Python service takes no mid-turn steering; messages sent while it works wait for the turn's end */
         agentInfo: { name: 'Agent' }, authMethods: [], mcp: false, models: null, modes: null, configOptions: null,
@@ -278,7 +302,31 @@ const native = {
       if (session && meta?.turnId) session.turn = meta.turnId;
       return streams.turn(key, text, images, meta?.turnId);
     },
-    running: async () => [],
+    /* The turns this page still holds at a question (its own, or one a reload brought back from the
+       storage): the chat's recovery replays the stashed event into a fresh turn, and the card comes
+       back — the desktop's shell reports its process's live turns the same way. The turn's own record
+       is rebuilt minimal (the person's words ride no session storage; the reply and the answer still
+       land on the turn the panel knows). */
+    running: async () => [...sessions.entries()].flatMap(([key, s]) => {
+      if (!(s.awaiting && s.pending && s.turn)) return [];
+      const turn = {
+        id: s.turn, ownerId: '', projectId: s.cwd, sessionId: s.thread, sessionTitle: '', modality: 'video' as const,
+        title: '', status: 'generating' as const, prompt: '',
+      };
+      const meta = {
+        turnId: s.turn, projectId: s.cwd, projectTitle: '', sessionId: s.thread, agent: 'openfilm' as const,
+        prompt: '', turnNo: 0, startedAt: Date.now(), turn,
+      };
+      return [{
+        key,
+        agent: 'openfilm' as const,
+        cwd: s.cwd,
+        meta: meta as never,
+        done: null as null,
+        stopping: false,
+        events: [s.pending] as Array<Record<string, unknown> & { kind: string }>,
+      }];
+    }),
     ack: async () => ({ ok: true }),
     adopt: async () => ({ ok: true }),
     cancel: (key: string) => streams.cancel(key),

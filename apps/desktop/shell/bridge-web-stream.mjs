@@ -13,13 +13,16 @@
 import { createLineSplitter, parseEvent, toShellEvent } from './bridge-web-protocol.mjs';
 
 /** @typedef {Record<string, unknown> & { key: string, kind: string }} AgentEvent */
-/** @typedef {{ api: string, fetch?: typeof fetch, sessions: Map<string, { thread: string, cwd: string, turn?: string, awaiting?: boolean }>, emit: (event: AgentEvent) => void }} AgentStreamsOptions */
+/** @typedef {{ thread: string, cwd: string, turn?: string, awaiting?: boolean, pending?: AgentEvent }} AgentSession */
+/** @typedef {{ api: string, fetch?: typeof fetch, sessions: Map<string, AgentSession>, emit: (event: AgentEvent) => void, keep?: () => void }} AgentStreamsOptions */
 
 /** Creates the turn/answer/cancel drivers over the host API.
     @param {AgentStreamsOptions} options the host API base (`/api/plugins/web-host`), the bridge's fetch
-    (a test's stub takes its place), the session map, and the page's listeners fanned out */
+    (a test's stub takes its place), the session map, the page's listeners fanned out, and `keep` —
+    said after every session change, so the bridge can carry the sessions over a reload */
 export function createAgentStreams(options) {
-  const { api, fetch: doFetch = fetch, sessions, emit } = options;
+  const { api, fetch: doFetch = fetch, sessions, emit, keep } = options;
+  const kept = () => { try { keep?.(); } catch { /* the bridge decides what a keep failure means */ } };
   /** The prompt promises held at a suspension, by session key: one per turn, joined by every
       continuation (an answer that asks again chains onto the same hold). */
   const held = new Map();
@@ -51,17 +54,26 @@ export function createAgentStreams(options) {
       const said = toShellEvent(key, e);
       if (said.sawDone) sawDone = true;
       if (said.failure !== undefined) failure = said.failure;
+      const session = sessions.get(key);
+      for (const one of said.emit) {
+        /* a question or a confirmation the turn stops at is stashed on the session: the page's card
+           holds the turn live, and after a reload `running` hands the stashed event back so the card
+           comes back with it (the desktop's shell replays its process's events the same way) */
+        if (one.kind === 'question' || one.kind === 'permission') {
+          if (session) { session.pending = one; kept(); }
+        }
+        emit(one);
+      }
       if (said.awaiting) {
         // the turn stopped at a question or a confirmation: the answer resumes it on the same session
         // key, and the done comes only when that continuation ends (the desktop's process stays alive
         // through a question — this is the same lifetime, over two HTTP streams). The hold goes up
         // already here, so an answer that races the stream's end finds it: a release before the hold
         // would hang the run.
-        const session = sessions.get(key);
         if (session) session.awaiting = true;
         heldPromise = hold(key);
       }
-      for (const one of said.emit) emit(one);
+      if (session) kept();
     });
     let broke;
     for (;;) {
@@ -77,7 +89,7 @@ export function createAgentStreams(options) {
       failure = broke instanceof Error ? broke.message : String(broke ?? 'the stream broke');
     }
     if (failure !== undefined) {
-      if (session) session.awaiting = undefined;
+      if (session) { session.awaiting = undefined; session.pending = undefined; kept(); }
       emit({ key, kind: 'done', turnId: turnId ?? '', ok: false, error: failure });
       return releaseHeld(key, { ok: false, error: failure });
     }
@@ -94,6 +106,8 @@ export function createAgentStreams(options) {
   async function turn(key, text, images, turnId) {
     const session = sessions.get(key);
     if (!session) return { ok: false, error: 'no session' };
+    /* a new message supersedes whatever question the thread still held: its card is gone either way */
+    if (session.pending) { session.pending = undefined; kept(); }
     /* the ask itself may fail (the host gone, the network down): the page sees a failed turn, not an
        exception nothing answers — the same shape an answer's failure takes */
     const said = await doFetch(`${api}/turns`, {
@@ -126,6 +140,7 @@ export function createAgentStreams(options) {
       emit({ key, kind: 'done', turnId: session.turn ?? '', ok: false, error });
       return releaseHeld(key, { ok: false, error });
     }
+    if (session.pending) { session.pending = undefined; kept(); } // the card is answered; the continuation's events speak for it
     void pump(key, said, session.turn ?? null);
     return { ok: true };
   }
@@ -136,6 +151,8 @@ export function createAgentStreams(options) {
     const session = sessions.get(key);
     if (!session?.awaiting) return;
     session.awaiting = undefined;
+    session.pending = undefined;
+    kept();
     emit({ key, kind: 'done', turnId: session.turn ?? '', ok: true, stopReason });
     releaseHeld(key, { ok: true, stopReason });
   }
