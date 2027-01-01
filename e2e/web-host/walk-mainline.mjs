@@ -10,10 +10,11 @@
  * or against a stack already up: `node e2e/web-host/walk-mainline.mjs "<address start.mjs printed>"`.
  * Rows to run alone: `WALK_ONLY=b1,b13` (a comma list of row ids). The clip to import and attach is
  * `.dev/walk-assets/clip-60s-1080p.mp4` (made with ffmpeg when absent). Secrets never appear in what this says:
- * the address's key is scrubbed from every line.
+ * the address's key is scrubbed from every line. `WALK_NET=1` keeps what the page asked of the chat's
+ * file-change chain and what came back in `.dev/walk/net.log` (b10).
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -84,6 +85,23 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
   page.on('pageerror', (e) => seen.page.push(scrub(e.message)));
   page.on('console', (m) => { if (m.type() === 'error') seen.console.push(scrub(m.text())); });
   page.on('response', (r) => { if (r.status() >= 400 && !/poster|favicon/.test(r.url())) seen.http.push(`http ${r.status()} ${r.request().method()} ${scrub(r.url())}`); });
+  /* the chat's file-change chain (snapshot → changes → own-changes → undo, with Studio's history/turns between)
+     and the skills routes, asked for by WALK_NET=1: what the page sent and what came back, to tell the page's side
+     from the host's (b10 was settled by it; b8 and b12 are next). The addresses keep no key; a streamed turn is
+     not read */
+  const net = process.env.WALK_NET ? createWriteStream(join(outDir, 'net.log'), { flags: 'w' }) : null;
+  const chain = /\/(chat\/|history\/turns|skills\/)/;
+  const where = (r) => new URL(r.url()).pathname.replace(/^.*\/api\/plugins\/web-host\//, '').replace(/^.*\/api\//, '');
+  const traced = (tab) => {
+    tab.on('request', (r) => { if (chain.test(r.url())) net.write(`${new Date().toISOString()} > ${r.method()} ${where(r)} ${scrub(r.postData() ?? '').slice(0, 160)}\n`); });
+    tab.on('response', async (r) => {
+      if (!chain.test(r.url())) return;
+      let said = '';
+      try { said = scrub(await r.text()).slice(0, 240); } catch { /* a body not kept: the status says enough */ }
+      net.write(`${new Date().toISOString()} < ${r.status()} ${where(r)} ${said}\n`);
+    });
+  };
+  if (net) traced(page);
   const takeErrors = () => {
     const out = [...seen.page, ...seen.console, ...seen.http];
     seen.page.length = seen.console.length = seen.http.length = 0;
@@ -418,6 +436,7 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
     const sandbox = await chromium.launch({ headless: process.env.WALK_HEADFUL !== '1', args: ['--use-angle=swiftshader'] });
     try {
       const page2 = await (await sandbox.newContext({ viewport: { width: 1600, height: 1000 } })).newPage();
+      if (net) traced(page2);
       await page2.addInitScript(() => localStorage.setItem('openfilm.first-time', JSON.stringify({ step: null, done: [], shut: true, told: [] })));
       const url = new URL(page.url());
       await page2.goto(`${url.origin}/projects/${projectId}?key=${key}`, { waitUntil: 'domcontentloaded' });
@@ -532,6 +551,11 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
   });
 
   await row('b10', '回合的文件改动与撤销', async ({ step }) => {
+    /* the card is Studio's: the chat mode tells a turn plainly, its files left out (upstream's useShowChanges).
+       Undo asks first, and the last turn's undo takes the turn out of the conversation with its message back
+       in the composer; only an earlier turn's card says 已撤销 (2027-01-01: three runs read as a defect before
+       WALK_NET showed the host's chain whole and this row in the wrong mode, clicking once where it asks twice) */
+    await click('[data-app-mode-option=studio]', 8000).catch(() => {});
     await freshen();
     await step('让智能体分割并删除后半段', async () => {
       await newConversation();
@@ -540,11 +564,16 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await waitFor('[data-file-changes]', 300000);
       await turnIdle(300000);
     });
-    await step('点「撤销」，改动退回', async () => {
-      await clickText('撤销');
-      await page.waitForTimeout(2500);
-      const said = await page.evaluate(() => document.querySelector('[data-file-changes]')?.innerText ?? '');
-      if (!/已撤销/.test(said)) throw new Error(`撤销后卡片没有说已撤销：${said.slice(0, 80)}`);
+    await step('点「撤销」并确认：文件退回，这一轮离开对话，消息回到输入框', async () => {
+      await page.locator('[data-file-changes] button', { hasText: '撤销' }).first().click();
+      const asked = page.locator('[role=alertdialog]');
+      await asked.waitFor({ state: 'visible', timeout: 15000 });
+      const undone = page.waitForResponse((r) => /\/chat\/undo\b/.test(r.url()) && r.request().method() === 'POST', { timeout: 30000 });
+      await asked.getByRole('button', { name: '撤销', exact: true }).click();
+      if ((await undone).status() !== 200) throw new Error('chat/undo 没答 200');
+      await page.waitForFunction(() => !document.querySelector('[data-file-changes]'), null, { timeout: 30000, polling: 500 });
+      const back = await page.evaluate(() => document.querySelector('[data-prompt-editor]')?.innerText ?? '');
+      if (!/分成两段/.test(back)) throw new Error(`撤销后消息没有回到输入框：${back.slice(0, 60)}`);
     });
   });
 
