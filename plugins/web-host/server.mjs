@@ -16,13 +16,11 @@
  * hold folder Studio reads by the same name), and the page — same origin, Studio's own key — carries the small
  * messages to `/api/projects/<id>/history/turns/…` (start, keep, undo).
  */
-import { execFile } from 'node:child_process';
 import http from 'node:http';
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
 import { studioHomeDir } from 'openfilm/kernel/locations';
 import { HttpError, listProjects, moveToTrash, readJson, sharedHome } from 'openfilm/plugin-server';
 import { createChatDrafts } from '@openfilm/web-host/lib/chat-drafts.mjs';
@@ -39,8 +37,6 @@ import { createSkills } from '@openfilm/web-host/lib/skills.mjs';
 const require_ = createRequire(import.meta.url);
 /* by its file URL: import() takes no Windows path (`D:\...`) */
 const skillsLib = () => import(pathToFileURL(require_.resolve('openfilm/skills')).href);
-
-const run = promisify(execFile);
 
 /** What the Python agent is told of the project with a session's first message (the desktop's
     agents.mjs contextNow, over HTTP; A3): the folder, the skills given in full, the person's skills
@@ -120,42 +116,80 @@ export default (studio) => {
    * A plain `node:http` request, not `fetch`: undici's default bodyTimeout (300 s) drops a stream that
    * sends nothing that long, and a turn can sit silent for minutes inside one long command (a render,
    * a transcription) — the desktop's in-process agent never crosses that gap, this hop does.
+   * A connection refused is the service still coming up (the host starts it beside Studio, and the page opens
+   * first): nothing was sent, so it is asked again, for as long as `COMING_UP_MS`, before it is the error it is.
    */
+  const COMING_UP_MS = 10_000;
   const forward = async (path, asked, res) => {
     const up = new URL(`${AGENT()}${path}`);
-    const said = await new Promise((done, broke) => {
-      const call = http.request(
-        {
-          hostname: up.hostname, port: up.port, path: `${up.pathname}${up.search}`, method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-agent-token': TOKEN() },
-        },
-        done,
-      );
-      call.on('error', broke);
-      call.end(JSON.stringify(asked));
-    });
+    const first = Date.now();
+    let said;
+    for (;;) {
+      try {
+        said = await new Promise((done, broke) => {
+          const call = http.request(
+            {
+              hostname: up.hostname, port: up.port, path: `${up.pathname}${up.search}`, method: 'POST',
+              headers: { 'content-type': 'application/json', 'x-agent-token': TOKEN() },
+            },
+            done,
+          );
+          call.on('error', broke);
+          call.end(JSON.stringify(asked));
+        });
+        break;
+      } catch (e) {
+        if (e?.code !== 'ECONNREFUSED' || Date.now() - first > COMING_UP_MS) throw e;
+        await new Promise((again) => setTimeout(again, 250));
+      }
+    }
     res.writeHead(said.statusCode ?? 502, { 'content-type': said.headers['content-type'] ?? 'application/x-ndjson' });
     for await (const chunk of said) res.write(chunk);
     res.end();
     return undefined;
   };
 
+  /** A project's conversations as its pages list them: those kept on the disk, the drafts not saved yet beside them. */
+  const conversationsOf = async (/** @type {{ id: string, path: string }} */ project) => {
+    let kept = { sessions: [], last: null };
+    try { kept = readSessions(project.path); } catch { /* a list that cannot be read shows none, read next time */ }
+    const pending = drafts.list(project.id);
+    return navigationSessions(kept.sessions, pending.last ?? kept.last, {}, pending.ids);
+  };
+
+  /**
+   * Whether a program is on the PATH: looked for in the PATH's folders, as `where`/`which` would say of it, without
+   * a process each time (one was a quarter second of every hello, a second cold). The plain executable is what is
+   * looked for (`.exe` on Windows): what ffmpeg is everywhere OpenFilm runs.
+   * @param {string} program @returns {boolean}
+   */
+  const onPath = (program) => {
+    const win = process.platform === 'win32';
+    const named = win ? `${program}.exe` : program;
+    return (process.env.PATH ?? '').split(win ? ';' : ':').some((entry) => {
+      const dir = entry.trim().replace(/^"|"$/g, '');
+      if (!dir) return false;
+      try { return statSync(join(dir, named)).isFile(); } catch { return false; }
+    });
+  };
+  /** Whether the agent service answers (`/healthz`); asked every time, it is what may have just come up or gone. @returns {Promise<boolean>} */
+  const agentHere = () => fetch(`${AGENT()}/healthz`, { headers: { 'x-agent-token': TOKEN() } }).then((r) => r.ok, () => false);
+
   return {
     /** The host's health: ffmpeg on the PATH, the agent service reachable (the shell shim's hello). */
-    'GET /health': async () => {
-      let ffmpeg = false;
-      try { await run(process.platform === 'win32' ? 'where' : 'which', ['ffmpeg']); ffmpeg = true; } catch { /* none */ }
-      const agent = await fetch(`${AGENT()}/healthz`, { headers: { 'x-agent-token': TOKEN() } }).then((r) => r.ok).catch(() => false);
-      return { ok: true, ffmpeg, agent, home: studioHomeDir() ?? sharedHome() };
-    },
+    'GET /health': async () => ({ ok: true, ffmpeg: onPath('ffmpeg'), agent: await agentHere(), home: studioHomeDir() ?? sharedHome() }),
 
-    /* ── a project's conversations (desktop: desktop:conversations:list) ── */
+    /* ── a project's conversations (desktop: desktop:conversations:list). `?projects=a,b,c`: several at once, by id —
+       the shell's listMany, which asked for each project in turn (a request per project in a line on every page load,
+       each listing every project to find its own) ── */
     'GET /conversations': async ({ url }) => {
-      const project = await studio.project(url.searchParams.get('project') ?? '');
-      let kept = { sessions: [], last: null };
-      try { kept = readSessions(project.path); } catch { /* a list that cannot be read shows none, read next time */ }
-      const pending = drafts.list(project.id);
-      return navigationSessions(kept.sessions, pending.last ?? kept.last, {}, pending.ids);
+      const many = url.searchParams.get('projects');
+      if (!many) return conversationsOf(await studio.project(url.searchParams.get('project') ?? ''));
+      const wanted = new Set(many.split(',').filter(Boolean));
+      /** @type {Record<string, unknown>} */
+      const out = {};
+      await Promise.all((await listProjects()).filter((p) => wanted.has(p.id)).map(async (project) => { out[project.id] = await conversationsOf(project); }));
+      return out;
     },
 
     /* ── the chat record (desktop: desktop:chat:load / sessions / turn / delete / ref-image / attachment / paths / unsaved / log) ── */

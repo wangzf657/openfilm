@@ -1,6 +1,7 @@
 /**
- * The web edition's one command: checks the environment, starts the Python agent service, starts Studio the way the
- * desktop does and opens the page. Ctrl+C closes Studio first, then the Python service's whole process tree.
+ * The web edition's one command: checks the environment, then starts the Python agent service, a browser probe and
+ * Studio the way the desktop does, side by side, and opens the page as soon as Studio is up. Ctrl+C closes Studio
+ * first, then the Python service's whole process tree.
  * What it needs is in the repository's README (启动).
  *
  * Usage: `node start.mjs` (see `--help`). Environment: OPENFILM_STUDIO_PORT (4747), OPENFILM_AGENT_PORT
@@ -21,6 +22,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,16 +106,48 @@ function checkBinaries() {
   if (!existsSync(VENV_PY)) die(`缺 ${VENV_PY}：在 apps/agent 下跑一次 python -m uv sync（Python 3.12）`);
 }
 
+/**
+ * Whether the browser launch() starts is where it looks, asked of the file: the headless shell Playwright keeps beside
+ * the full Chromium, in the folder the public path of that one names (so a `PLAYWRIGHT_BROWSERS_PATH` of the person's
+ * is followed), under the revision playwright-core's own browsers.json gives it. A millisecond, where starting a
+ * browser and closing it is a second warm and many after a reboot — the longest wait of a start. The layout is
+ * Playwright's convention, not a promise: a file not found there proves nothing (another layout, another registry
+ * setting, a platform whose layout was not looked at — so far this one is known on Windows only), and is not taken
+ * for "not installed": a browser is started then, and says.
+ * @returns {Promise<boolean>}
+ */
+async function headlessShellHere() {
+  if (process.platform !== 'win32') return false;
+  try {
+    const forBrowser = createRequire(import.meta.resolve('openfilm/browser'));
+    const core = forBrowser('playwright-core');
+    const root = /^(.*[\\/])chromium-\d+[\\/]/.exec(core.chromium.executablePath())?.[1];
+    const manifest = JSON.parse(readFileSync(join(dirname(forBrowser.resolve('playwright-core/package.json')), 'browsers.json'), 'utf8'));
+    const revision = String(manifest.browsers.find((/** @type {{ name: string }} */ b) => b.name === 'chromium-headless-shell')?.revision ?? '');
+    const shell = root && revision ? join(root, `chromium_headless_shell-${revision}`, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe') : '';
+    return Boolean(shell && existsSync(shell));
+  } catch { return false; /* not to be known of a file: the browser will say */ }
+}
+
+/**
+ * To be told now — not at the first render — when no browser is installed. The file first (`headlessShellHere`),
+ * a browser started and closed when the file says nothing. It is what the start waits on the longest after a reboot
+ * (a cold browser is seconds), so it runs beside the two services instead of before them, and its answer is taken
+ * when Studio is up. Resolves to null, or to the Error to say.
+ * @returns {Promise<Error | null>}
+ */
 async function checkChromium() {
+  if (await headlessShellHere()) return null;
   const { launch } = await import('openfilm/browser');
   try {
     const browser = await launch();
     await browser.close();
+    return null;
   } catch (e) {
     if (/Executable doesn't exist|looks like Playwright/i.test(String(e?.message))) {
-        die(`渲染用的 Chromium 没装：node e2e/node_modules/playwright-core/cli.js install chromium-headless-shell（或跑一次 openfilm open 让它自己下）`);
+      return new Error('渲染用的 Chromium 没装：node e2e/node_modules/playwright-core/cli.js install chromium-headless-shell（或跑一次 openfilm open 让它自己下）');
     }
-    throw e;
+    return e instanceof Error ? e : new Error(String(e));
   }
 }
 
@@ -156,14 +190,18 @@ function startAgentService() {
   agent.once('exit', (code) => { if (!closing && code !== 0) say(`Python 服务退出了（code ${code}）`); });
 }
 
+/**
+ * Resolves when the service answers `/healthz`; rejects with what to say when it cannot come up. The caller decides
+ * what ends then: a service that failed after Studio was started takes Studio with it, nothing is left running.
+ */
 async function waitAgentHealthy() {
   const deadline = Date.now() + 60_000;
   for (;;) {
     const ok = await fetch(`${process.env.AGENT_URL}/healthz`, { headers: { 'x-agent-token': process.env.AGENT_TOKEN } })
       .then((r) => r.ok).catch(() => false);
     if (ok) return;
-    if (agent.exitCode !== null) die(`Python 服务起不来（exit ${agent.exitCode}），看上面的输出`);
-    if (Date.now() > deadline) die('Python 服务 60 秒内没就绪（/healthz 不通），看上面的输出');
+    if (agent.exitCode !== null) throw new Error(`Python 服务起不来（exit ${agent.exitCode}），看上面的输出`);
+    if (Date.now() > deadline) throw new Error('Python 服务 60 秒内没就绪（/healthz 不通），看上面的输出');
     await new Promise((r) => setTimeout(r, 500));
   }
 }
@@ -234,14 +272,29 @@ async function close() {
 if (process.env.OPENFILM_NODE22_REEXEC !== '1') reexecToNode22();
 loadEnvFile();
 checkBinaries();
-await checkChromium();
 for (const [name, port] of [['Studio', PORT.studio], ['Python 服务', PORT.agent]]) {
   if (await occupied(port)) die(`端口 ${port} 已被占用（${whoOccupies(port)}）：结束它，或用 OPENFILM_${name === 'Studio' ? 'STUDIO' : 'AGENT'}_PORT 换一个`);
 }
-say('环境检查过了：Node 22、ffmpeg、Chromium、Python 虚拟环境都在');
+/* from here on something is running: an interrupt, or a start that fails after this point, closes what was started */
+for (const name of ['SIGINT', 'SIGTERM']) process.on(name, () => void close());
+process.on('uncaughtException', (e) => { console.error(e); void close(); });
+
+/* The three take seconds each and need nothing from one another — the pages need Studio; the agent service and a
+   browser are asked for by what the person does in them — so they start together, where they used to wait in line
+   (measured, this machine: one after another 4.3 s warm and 30.8 s cold, of each waiting). The page opens when
+   Studio is up; what the other two have to say is said when they have said it. Neither promise rejects: each
+   settles to null, or to the Error to say. */
+const chromiumAsked = checkChromium();
 startAgentService();
-await waitAgentHealthy();
-say(`Python 服务就绪：${process.env.AGENT_URL}`);
+const agentReady = waitAgentHealthy().then(() => null, (/** @type {Error} */ e) => e);
+/** Says whether the agent service is up, and why it is not coming when it is not (lowering the exit status). */
+const agentFailed = async () => {
+  const e = await agentReady;
+  if (!e) { say(`Python 服务就绪：${process.env.AGENT_URL}`); return false; }
+  console.error(`[start] ${e.message}`);
+  exitStatus = 1;
+  return true;
+};
 
 const { startStudio, runFile } = await import('openfilm/server');
 const { watchExportActivity } = await import('./lib/export-watch.mjs');
@@ -292,6 +345,13 @@ studio = await startStudio({
     }).catch((e) => { done(); reject(signal?.aborted ? signal?.reason ?? new Error('stopped') : e); });
   }),
 });
+/* the browser's answer, taken now: none installed ends the start as it always did, Studio closed first */
+const noBrowser = await chromiumAsked;
+if (noBrowser) { console.error(`[start] ${noBrowser.message}`); exitStatus = 1; await close(); }
+say('环境检查过了：Node 22、ffmpeg、Chromium、Python 虚拟环境都在');
+/* the agent service, only when it has already failed by now: said and the start ended before a page is opened
+   to a Studio that is closing (one still coming up is not waited for — see below) */
+if (await Promise.race([agentReady, Promise.resolve(null)])) { if (await agentFailed()) await close(); }
 const address = `${studio.origin}/open?key=${studio.key}`;
 /* a smoke's or a walk's output is written to a log, and nobody is at a page: the key stays out of what it says, and no page is opened */
 const shown = SMOKE || WALK ? `${studio.origin}/open?key=<hidden>` : address;
@@ -302,8 +362,12 @@ if (!SMOKE && !WALK && process.env.OPENFILM_NO_OPEN !== '1') {
     : spawn(process.platform === 'darwin' ? 'open' : 'xdg-open', [address], { stdio: 'ignore' });
   opener.once('error', () => say(`请手动打开 ${shown}`));
 }
-for (const name of ['SIGINT', 'SIGTERM']) process.on(name, () => void close());
-process.on('uncaughtException', (e) => { console.error(e); void close(); });
+
+/* The agent service comes up while the page does: a turn asked of it before that waits for it (plugins/web-host
+   `forward` asks a refused connection again). A service that cannot come up ends the start. A smoke and a walk
+   are the agent's, so they wait for it here. */
+if (SMOKE || WALK) { if (await agentFailed()) await close(); }
+else void agentFailed().then((failed) => { if (failed) void close(); });
 
 /* the smoke (A4): one command — start everything, make a film through the agent, collect.
    The walkthrough (A5) runs the same way, its rows instead of a single turn */

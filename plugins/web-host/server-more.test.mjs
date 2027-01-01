@@ -74,6 +74,14 @@ const apiJson = async (...args) => (await api(...args)).json();
 
 let project;
 
+test('/health says ffmpeg is on the PATH (looked for in the PATH\'s folders, no process) and the agent service answers', async () => {
+  const said = await apiJson('/health');
+  assert.equal(said.ok, true);
+  assert.equal(said.ffmpeg, true, 'ffmpeg is on this machine\'s PATH, as the tests need it to be');
+  assert.equal(said.agent, true, 'the fake agent service answers /healthz');
+  assert.equal(typeof said.home, 'string');
+});
+
 test('/chat/log reads a turn journal, and a matching since says same', async () => {
   const said = await apiJson('/chat/log', { method: 'POST', body: { project: project.path, turnId: 't-log' } });
   assert.equal(said.file, join(project.path, '.openfilm', 'logs', 't-log.jsonl'));
@@ -186,6 +194,38 @@ test('a turn for a path that is no project of Studio\'s never reaches the agent 
   const res = await api('/turns', { method: 'POST', body: { project: join(tmpdir(), 'not-a-project'), thread: 'x1', text: 'hello' } });
   assert.equal(res.status, 403, `a foreign project answered ${res.status}`);
   assert.equal(agentSaw.length, before, 'nothing was forwarded');
+});
+
+test('/conversations names several projects at once: what one at a time says, and only those asked for', async () => {
+  const second = (await fetch(`${studio.origin}/api/projects`, {
+    method: 'POST', headers: { 'x-studio-key': studio.key, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'plugin-more-second' }),
+  }).then((r) => r.json())).project;
+  const one = await apiJson(`/conversations?project=${project.id}`);
+  assert.ok(one && typeof one === 'object', 'one project answers its list');
+  const said = await apiJson(`/conversations?projects=${project.id},${second.id},no-such-project`);
+  assert.deepEqual(Object.keys(said).sort(), [project.id, second.id].sort(), 'the projects asked for, not the id that is none');
+  assert.deepEqual(said[project.id], one, 'the same as one at a time says');
+  assert.deepEqual(said[second.id], await apiJson(`/conversations?project=${second.id}`));
+});
+
+test('a turn asked while the agent service is still coming up waits for it, and is delivered once', async () => {
+  /* the host starts the service beside Studio and the page opens first: for a moment the connection is refused */
+  const port = fake.address().port;
+  const before = agentSaw.length;
+  await new Promise((done) => fake.close(done));
+  try {
+    const began = Date.now();
+    const asked = api('/turns', { method: 'POST', body: { project: project.path, thread: 'x-coming', text: 'hello' } });
+    await new Promise((up) => setTimeout(up, 700));
+    await new Promise((up) => fake.listen(port, '127.0.0.1', up));
+    const res = await asked;
+    assert.equal(res.status, 200, `the turn answered ${res.status} once the service was up`);
+    assert.equal((await res.text()).trim(), JSON.stringify({ kind: 'done', ok: true }), 'the service\'s stream, as it came');
+    assert.ok(Date.now() - began >= 650, 'the turn waited for the service');
+    assert.equal(agentSaw.length, before + 1, 'asked once: a refused connection is not a delivery');
+  } finally {
+    if (!fake.listening) await new Promise((up) => fake.listen(port, '127.0.0.1', up));
+  }
 });
 
 test('/download takes a Range (W33): a stopped download goes on where it stopped', async () => {

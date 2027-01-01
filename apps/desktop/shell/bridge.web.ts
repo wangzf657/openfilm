@@ -267,9 +267,21 @@ const native = {
       try { return await call<HostConversationList>(`/conversations?project=${encodeURIComponent(projectId)}`); }
       catch { return { current: null, sessions: [] }; }
     },
+    /* several at once: one request names them all (`?projects=`), where one per project in a line was a request per
+       project on every page load. What this page published is its own; one the host did not answer for has none */
     listMany: async (projectIds: string[]) => {
       const out: Record<string, HostConversationList> = {};
-      for (const id of projectIds) out[id] = await native.conversations.list(id);
+      const asked = projectIds.filter((id) => {
+        const mine = published.get(id);
+        if (mine) out[id] = mine;
+        return !mine;
+      });
+      if (asked.length) {
+        try {
+          Object.assign(out, await call<Record<string, HostConversationList>>(`/conversations?projects=${asked.map(encodeURIComponent).join(',')}`));
+        } catch { /* none answered: each has none, as `list` would say */ }
+      }
+      for (const id of asked) out[id] ??= { current: null, sessions: [] };
       return out;
     },
     /* one page: opening a conversation switches this page's chat, as the app would another tab's. Another project's
