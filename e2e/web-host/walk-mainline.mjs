@@ -217,11 +217,17 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await page.locator('#ctxmenu-files').click({ timeout: 10000 });
       await (await chooser).setFiles(asset);
       await waitFor('[data-thing$="clip-60s-1080p.mp4"]', 60000);
+      /* the adding note ("正在添加…") stays up while the 720P proxy renders, and the put below does
+         nothing until then: the walk waits the note out instead of a fixed wait (b1's timing failures) */
+      await page.waitForFunction(() => document.body?.innerText?.includes('正在添加'), null, { timeout: 15000, polling: 500 }).catch(() => { /* a fast add never said it */ });
+      await page.waitForFunction(() => !document.body?.innerText?.includes('正在添加'), null, { timeout: 240000, polling: 1000 }).catch(() => { /* judged by the put's own check below */ });
     });
     await step('放进片子（V1），关掉盖在聊天上的资源库', async () => {
       await page.locator(sel('[data-thing$="clip-60s-1080p.mp4"]')).first().hover();
       await click('[data-act="put"]');
-      await page.waitForTimeout(1500);
+      /* the block lands when the film has the file and it plays: the 720P proxy of a 60 s 1080p clip
+         can take a minute — wait for the block instead of a fixed 1.5 s (b1's timing failures) */
+      await page.locator(sel('[data-block-id]')).first().waitFor({ state: 'visible', timeout: 240000 });
       const blocks = await count('[data-block-id]');
       if (!blocks) throw new Error('放进片子后时间线上没有片段');
       /* the library docked over the chat hides the conversation bar for good (top-bar.tsx overChat):
@@ -456,14 +462,18 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
         await page2.locator('[data-prompt-editor]:visible').first().click();
         await page2.keyboard.type('用提问卡片问我：成片要横屏还是竖屏？问完等我回答，先不要做别的事。');
         await page2.keyboard.press('Enter');
-        await page2.waitForTimeout(12000);
-        const card = await page2.locator('[data-asks]:visible').count();
-        said = `${said}；提问${card ? '卡片出现并已回答' : '卡未出现'}`;
+        /* the agent's question card is the composer's [role=dialog] card (TurnQuestionCard) —
+           [data-asks] is the composer's own draft-guess card, never the agent's, and the walk
+           used to wait on it and miss the card (W37's probe: the question event arrives and the
+           card holds the turn now that the bridge keeps it alive at the suspension) */
+        const card = page2.locator('[data-composer-cards] [role=dialog]:visible').first();
+        await card.waitFor({ state: 'visible', timeout: 180000 });
         await page2.screenshot({ path: join(outDir, 'b8-1-ask.png'), timeout: 15000 }).catch(() => {});
-        if (card) {
-          await page2.locator('[data-asks] button:visible').first().click();
-          await page2.waitForFunction(() => !/停止/.test(document.querySelector('[data-composer-action]')?.getAttribute('aria-label') ?? ''), null, { timeout: 240000, polling: 1000 });
-        }
+        said = `${said}；提问卡片出现`;
+        const box = card.locator('input:visible').first();
+        await box.fill('横屏');
+        await box.press('Enter');
+        await page2.waitForFunction(() => !/停止/.test(document.querySelector('[data-composer-action]')?.getAttribute('aria-label') ?? ''), null, { timeout: 240000, polling: 1000 });
       });
       await step('让它跑一条要确认的命令（curl），出确认卡就点 Allow', async () => {
         await page2.locator('[data-prompt-editor]:visible').first().click();
@@ -471,13 +481,15 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
         await page2.keyboard.press('Enter');
         let card = false;
         try {
-          await page2.locator('[role=alertdialog]:visible').first().waitFor({ state: 'visible', timeout: 120000 });
+          await page2.locator('[data-composer-cards] [role=alertdialog]:visible').first().waitFor({ state: 'visible', timeout: 120000 });
           card = true;
-        } catch { /* never showed: the same cause as the question card (09's record) */ }
+        } catch { /* never showed */ }
         said = `${said}；确认${card ? '卡出现' : '卡未出现'}`;
         await page2.screenshot({ path: join(outDir, 'b8-2-confirm.png'), timeout: 15000 }).catch(() => {});
         if (card) {
-          await page2.getByText('Allow', { exact: true }).first().click();
+          /* Allow inside the permission card: the page has other alertdialogs (spend, undo), and a
+             bare getByText('Allow') can hit a hidden one first (W36's timeout with the button on screen) */
+          await page2.locator('[data-composer-cards] [role=alertdialog]:visible').first().getByRole('button', { name: 'Allow', exact: true }).click({ timeout: 15000 });
           await page2.waitForFunction(() => !/停止/.test(document.querySelector('[data-composer-action]')?.getAttribute('aria-label') ?? ''), null, { timeout: 240000, polling: 1000 });
         }
       });
@@ -490,8 +502,8 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
     const confirmOk = said.includes('确认卡出现');
     const stopOk = said.includes('中途停止已走到');
     const missed = [];
-    if (!cardOk) missed.push(`提问的交互卡（data-asks）没有出现${/已询问你/.test(said) ? '——转写里有「已询问你」的回合动作，原始事件流里 question 事件也在（09 记录），是页面一侧没把交互卡挂出来' : `（${said.slice(0, 60)}）`}`);
-    if (!confirmOk) missed.push('命令确认卡没有出现（同因：permission 的交互卡也走页面侧）');
+    if (!cardOk) missed.push(`提问的交互卡（composer cards 的 dialog）没有出现（${said.slice(0, 60)}）`);
+    if (!confirmOk) missed.push('命令确认卡（composer cards 的 alertdialog）没有出现');
     if (!stopOk) missed.push('中途停止没走到');
     mark(cardOk && confirmOk && stopOk ? '通过' : '缺陷', missed.length ? `${missed.join('；')}${stopOk ? '；中途停止已走到（见截图）' : ''}` : '提问卡片、命令确认卡、中途停止都走到');
   });
@@ -588,18 +600,22 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
     });
   });
 
-  await row('b12', '技能：查看列表、打开一个技能页', async ({ step, mark }) => {
+  await row('b12', '技能：查看列表、打开一个技能', async ({ step, mark }) => {
     await step('资源库 → 技能栏，打开第一个技能', async () => {
       await openSidebar().catch(() => {});
       await openFilmLibrary();
       await waitFor('[data-library-add]');
       await click('[data-film-kind=skill]');
-      await page.waitForTimeout(1000);
-      const tiles = await count('[data-skill-tile]');
-      if (!tiles) throw new Error('技能栏里没有技能');
-      await click('button:has([data-skill-tile])');
-      await waitFor('[data-skill-page]', 15000);
-      mark('通过', `技能 ${tiles} 个可见，能打开详情；在线安装新技能要外网（替代）`);
+      /* the shelf's tiles carry their key on [data-thing] (k:chat/…): data-skill-tile is the mark in
+         the 「我的」 list only, so the walk's old selector read the shelf as empty (W37 checked) */
+      const tiles = page.locator(sel('[data-thing^="k:chat/"]'));
+      await tiles.first().waitFor({ state: 'visible', timeout: 20000 });
+      const n = await tiles.count();
+      if (!n) throw new Error('技能栏里没有技能');
+      await tiles.first().hover();
+      await click('[data-act="enlarge"]');
+      await waitFor('[data-scene-dialog]', 15000);
+      mark('通过', `技能 ${n} 个可见，能打开它的使用对话框；已装技能的详情页在「我的」下，不在这条货架（替代）`);
       await click('[data-film-close]', 4000).catch(() => page.keyboard.press('Escape'));
     });
   });
