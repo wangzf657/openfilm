@@ -14,17 +14,11 @@
       "order": 115,
       "title": {
         "en": "Volcengine",
-        "zh-CN": "火山引擎",
-        "ja": "Doubao",
-        "ko": "Doubao",
-        "es": "Doubao"
+        "zh-CN": "火山引擎"
       },
       "summary": {
         "en": "ByteDance's Doubao Speech on Volcano Engine: transcription, voice-over with TTS 3.0, dialogues of two voices and voice cloning. Use a Speech API key; each product needs access in the service console.",
-        "zh-CN": "火山引擎上的豆包语音：语音识别、语音合成 3.0、双人对话和声音复刻。使用 Speech API Key，并在服务控制台开通对应产品。",
-        "ja": "Volcano Engine 上の ByteDance の Doubao 音声：書き起こし、TTS 3.0 のナレーション、2 人の対話、声のクローン。Speech の API キーを使い、サービスコンソールで各機能を有効にします。",
-        "ko": "Volcano Engine의 ByteDance Doubao 음성: 받아쓰기, TTS 3.0 내레이션, 두 목소리의 대화, 음성 복제. Speech API 키를 사용하며, 서비스 콘솔에서 각 기능을 활성화해야 합니다.",
-        "es": "Doubao Speech de ByteDance en Volcano Engine: transcripción, locución con TTS 3.0, diálogos a dos voces y clonación de voz. Usa una clave de API de Speech; cada producto se activa en la consola del servicio."
+        "zh-CN": "火山引擎上的豆包语音：语音识别、语音合成 3.0、双人对话和声音复刻。使用 Speech API Key，并在服务控制台开通对应产品。"
       },
       "about": "Doubao, with the person's own key",
       "on": false,

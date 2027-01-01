@@ -14,17 +14,11 @@
       "order": 113,
       "title": {
         "en": "Groq",
-        "zh-CN": "Groq",
-        "ja": "Groq",
-        "ko": "Groq",
-        "es": "Groq"
+        "zh-CN": "Groq"
       },
       "summary": {
         "en": "Very fast inference on its own chips: Whisper transcription and Orpheus voices, in seconds.",
-        "zh-CN": "用自研芯片做极速推理：Whisper 转写和 Orpheus 音色，几秒就好。",
-        "ja": "自社チップによる超高速推論：Whisper の書き起こしと Orpheus の音声を数秒で。",
-        "ko": "자체 칩으로 하는 초고속 추론: Whisper 받아쓰기와 Orpheus 음성을 몇 초 만에.",
-        "es": "Inferencia muy rápida en sus propios chips: transcripción con Whisper y voces de Orpheus en segundos."
+        "zh-CN": "用自研芯片做极速推理：Whisper 转写和 Orpheus 音色，几秒就好。"
       },
       "about": "Groq, with the person's own key",
       "on": false,

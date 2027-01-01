@@ -14,17 +14,11 @@
       "order": 111,
       "title": {
         "en": "Brave Search",
-        "zh-CN": "Brave Search",
-        "ja": "Brave Search",
-        "ko": "Brave Search",
-        "es": "Brave Search"
+        "zh-CN": "Brave Search"
       },
       "summary": {
         "en": "Brave's own independent search index, through the Brave Search API.",
-        "zh-CN": "Brave 自己的独立搜索索引，通过 Brave Search API 提供。",
-        "ja": "Brave 独自の検索インデックスを Brave Search API で。",
-        "ko": "Brave 자체의 독립 검색 인덱스를 Brave Search API로 제공합니다.",
-        "es": "El índice de búsqueda independiente de Brave, a través de la API de Brave Search."
+        "zh-CN": "Brave 自己的独立搜索索引，通过 Brave Search API 提供。"
       },
       "about": "Brave Search, with the person's own key",
       "on": false,

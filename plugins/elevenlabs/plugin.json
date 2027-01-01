@@ -14,17 +14,11 @@
       "order": 101,
       "title": {
         "en": "ElevenLabs",
-        "zh-CN": "ElevenLabs",
-        "ja": "ElevenLabs",
-        "ko": "ElevenLabs",
-        "es": "ElevenLabs"
+        "zh-CN": "ElevenLabs"
       },
       "summary": {
         "en": "A leader in AI audio: lifelike voice-over in dozens of languages, music, sound effects and transcripts timed word by word.",
-        "zh-CN": "AI 音频领域的领先者：几十种语言的逼真配音，以及音乐、音效和逐词计时的文字稿。",
-        "ja": "AI オーディオの先駆者：数十言語のリアルなナレーション、音楽、効果音、単語単位でタイミングの付いた書き起こし。",
-        "ko": "AI 오디오의 선두 주자: 수십 개 언어의 생생한 내레이션, 음악, 효과음, 단어 단위 타이밍이 있는 대본.",
-        "es": "Líder en audio con IA: voz en off realista en decenas de idiomas, música, efectos de sonido y transcripciones con cada palabra en su tiempo."
+        "zh-CN": "AI 音频领域的领先者：几十种语言的逼真配音，以及音乐、音效和逐词计时的文字稿。"
       },
       "about": "ElevenLabs, with the person's own key",
       "on": false,

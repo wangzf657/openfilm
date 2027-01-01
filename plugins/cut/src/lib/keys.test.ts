@@ -31,17 +31,17 @@ function twice(keymap: Keymap, isMac: boolean): string[] {
   return doubled;
 }
 
-test('Cut\'s table: each action once, none of the editor\'s taken again, each in a tab, named in five languages, keys that are combinations', () => {
+test('Cut\'s table: each action once, none of the editor\'s taken again, each in a tab, named in both languages, keys that are combinations', () => {
   const ids = (declared.actions ?? []).map((a) => a.id);
   assert.equal(new Set(ids).size, ids.length, 'no action twice');
   assert.deepEqual(ids.filter((id) => !table.actions.some((a) => a.id === id && a.title)), [], 'none is one of the editor\'s own');
   assert.deepEqual(table.tabs.map((t) => t.id), ['timeline', 'player', 'basic', 'other'], 'its Timeline first, then the editor\'s');
   for (const a of declared.actions ?? []) {
     assert.ok(table.tabs.some((t) => t.id === a.tab), `${a.id}: ${a.tab}`);
-    for (const lang of ['en', 'zh-CN', 'ja', 'ko', 'es']) assert.ok(a.title?.[lang]?.trim(), `${a.id}: ${lang}`);
+    for (const lang of ['en', 'zh-CN']) assert.ok(a.title?.[lang]?.trim(), `${a.id}: ${lang}`);
     for (const combo of [...a.keys, ...[a.premiere, a.fcp].flatMap((b) => (!b ? [] : Array.isArray(b) ? b : [...b.mac, ...b.other]))]) assert.ok(isCombo(combo), `${a.id}: ${combo}`);
   }
-  for (const f of declared.fixed ?? []) for (const lang of ['en', 'zh-CN', 'ja', 'ko', 'es']) assert.ok(f.title?.[lang]?.trim(), `${f.id}: ${lang}`);
+  for (const f of declared.fixed ?? []) for (const lang of ['en', 'zh-CN']) assert.ok(f.title?.[lang]?.trim(), `${f.id}: ${lang}`);
   /* the keys its page shows are its actions or the editor's */
   for (const k of manifest.extensions['dev.openfilm'].showcase?.keys ?? []) if (typeof k === 'string') assert.ok(table.actions.some((a) => a.id === k), k);
   assert.deepEqual(twice(OPENFILM_MAC, true), []);

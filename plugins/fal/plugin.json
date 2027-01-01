@@ -14,17 +14,11 @@
       "order": 106,
       "title": {
         "en": "fal.ai",
-        "zh-CN": "fal.ai",
-        "ja": "fal.ai",
-        "ko": "fal.ai",
-        "es": "fal.ai"
+        "zh-CN": "fal.ai"
       },
       "summary": {
         "en": "A fast platform for generative media: Seedance and Kling video, FLUX pictures, music and sound effects.",
-        "zh-CN": "快速的生成式媒体平台：Seedance 和可灵视频、FLUX 图片、音乐和音效。",
-        "ja": "高速な生成メディアのプラットフォーム：Seedance と Kling のビデオ、FLUX の画像、音楽、効果音。",
-        "ko": "빠른 생성형 미디어 플랫폼: Seedance와 Kling 비디오, FLUX 이미지, 음악, 효과음.",
-        "es": "Una plataforma rápida de medios generativos: vídeo de Seedance y Kling, imágenes FLUX, música y efectos de sonido."
+        "zh-CN": "快速的生成式媒体平台：Seedance 和可灵视频、FLUX 图片、音乐和音效。"
       },
       "about": "fal.ai, with the person's own key",
       "on": false,

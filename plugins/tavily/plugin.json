@@ -14,17 +14,11 @@
       "order": 112,
       "title": {
         "en": "Tavily",
-        "zh-CN": "Tavily",
-        "ja": "Tavily",
-        "ko": "Tavily",
-        "es": "Tavily"
+        "zh-CN": "Tavily"
       },
       "summary": {
         "en": "A search API made for AI agents: results with the pages' content, ready to read.",
-        "zh-CN": "专为 AI Agent 打造的搜索 API：结果附带网页正文，拿来就能读。",
-        "ja": "AI エージェントのための検索 API：ページ本文付きの結果をすぐに読めます。",
-        "ko": "AI 에이전트를 위한 검색 API: 페이지 본문이 담긴 결과를 바로 읽을 수 있습니다.",
-        "es": "Una API de búsqueda hecha para agentes de IA: resultados con el contenido de las páginas, listos para leer."
+        "zh-CN": "专为 AI Agent 打造的搜索 API：结果附带网页正文，拿来就能读。"
       },
       "about": "Tavily, with the person's own key",
       "on": false,

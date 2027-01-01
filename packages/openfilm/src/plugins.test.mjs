@@ -182,7 +182,7 @@ test('OpenFilm comes with Cut, Canvas, Avatar, Sound, the connectors, the servic
       ['wrike', ['token'], [{ Authorization: 'Bearer ${user_config.token}' }]], ['smartsheet', ['token'], [{ Authorization: 'Bearer ${user_config.token}' }]]]);
   for (const p of keyed) {
     for (const ask of Object.values(p.userConfig ?? {})) {
-      for (const lang of ['en', 'zh-CN', 'ja', 'ko', 'es']) assert.ok(ask.title[lang] && ask.description?.[lang], `${p.id}: its key's words, ${lang}`);
+      for (const lang of ['en', 'zh-CN']) assert.ok(ask.title[lang] && ask.description?.[lang], `${p.id}: its key's words, ${lang}`);
       assert.match(ask.url ?? '', /^https:\/\//, `${p.id}: where to get its key`);
       assert.equal(ask.sensitive, true);
     }
@@ -249,17 +249,17 @@ test('every plugin says what it is for, and names skills there are', async () =>
   const own = new Set(coreSkills().map((s) => s.name));
   for (const p of PLUGINS) {
     assert.ok(p.about.length > 10, p.id);
-    for (const lang of ['en', 'zh-CN', 'ja', 'ko', 'es']) assert.ok(p.title[lang] && p.summary[lang], `${p.id}: ${lang}`);
+    for (const lang of ['en', 'zh-CN']) assert.ok(p.title[lang] && p.summary[lang], `${p.id}: ${lang}`);
     for (const skill of p.skills) assert.ok(own.has(skill), `${p.id}: ${skill}`);
   }
 });
 
 /* a connector's page shows both: when it is for, then how it is used, with what it takes and costs, a step to a sentence
    (studio/ui DocSections sortDetails, by these leads) */
-const CONNECTOR_SAYS = { en: ['When to use it: ', 'How: '], 'zh-CN': ['什么时候用：', '怎么用：'], ja: ['使うとき：', '使い方：'], ko: ['언제: ', '사용법: '], es: ['Cuándo: ', 'Cómo: '] };
+const CONNECTOR_SAYS = { en: ['When to use it: ', 'How: '], 'zh-CN': ['什么时候用：', '怎么用：'] };
 
 test('each plugin of OpenFilm\'s own is in one category, and one made is rated, for whom and at what cost, in every language', () => {
-  const langs = ['en', 'zh-CN', 'ja', 'ko', 'es'];
+  const langs = ['en', 'zh-CN'];
   /* a library is in no list of the person's, so in no category: what the others build on; a service is shown as a
      service (Settings › Services), not among the plugins */
   for (const p of PLUGINS.filter((q) => !q.library && !q.service)) {
@@ -301,7 +301,7 @@ test('each plugin of OpenFilm\'s own is in one category, and one made is rated, 
 
 /* the page of a connector through a company's command line says when it is for, how it is used and what turning it off
    does, by the leads the page sorts its words by (studio/ui DocSections sortDetails) */
-const PAGE_SAYS = { en: ['When to use it: ', 'How: ', 'Turned off: '], 'zh-CN': ['什么时候用：', '怎么用：', '关掉后：'], ja: ['使うとき：', '使い方：', 'オフにすると：'], ko: ['언제: ', '사용법: ', '끄면: '], es: ['Cuándo: ', 'Cómo: ', 'Si se desactiva: '] };
+const PAGE_SAYS = { en: ['When to use it: ', 'How: ', 'Turned off: '], 'zh-CN': ['什么时候用：', '怎么用：', '关掉后：'] };
 
 test('a connector through a company\'s own command line says what it needs, how it is used and what turning it off leaves, in every language; WeCom\'s says what WeCom is told', () => {
   const through = PLUGINS.filter((p) => p.commandLine);
@@ -319,7 +319,7 @@ test('a connector through a company\'s own command line says what it needs, how 
   /* its command line sends the names of the programs that started it, which nobody can turn off: said on its page, and by
      the agent before its first command */
   const wecom = through.find((p) => p.id === 'wecom');
-  const told = { en: 'Good to know: ', 'zh-CN': '要知道：', ja: '知っておくこと：', ko: '알아 둘 점: ', es: 'Conviene saber: ' };
+  const told = { en: 'Good to know: ', 'zh-CN': '要知道：' };
   for (const [lang, lead] of Object.entries(told)) assert.ok(wecom?.details?.[lang]?.split('\n').some((line) => line.startsWith(lead)), `wecom: ${lang}`);
   const wecomTaught = readFileSync(join(pluginSkillDir('wecom', 'wecom'), 'SKILL.md'), 'utf8');
   assert.ok(wecomTaught.indexOf('## Tell them this first') < wecomTaught.indexOf('## Connecting'));
@@ -451,7 +451,7 @@ test('OpenFilm\'s editors have their page words in every language', () => {
   const editors = readPlugins().filter((x) => ['cut', 'canvas'].includes(x.id));
   assert.equal(editors.length, 2);
   for (const p of editors) {
-    for (const lang of ['en', 'zh-CN', 'ja', 'ko', 'es']) {
+    for (const lang of ['en', 'zh-CN']) {
       assert.equal(p.examples?.[lang]?.length, 3, `${p.id} ${lang} examples`);
       assert.equal(p.showcase?.highlights?.[lang]?.length, 4, `${p.id} ${lang} highlights`);
     }

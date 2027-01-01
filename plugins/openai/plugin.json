@@ -14,17 +14,11 @@
       "order": 104,
       "title": {
         "en": "OpenAI",
-        "zh-CN": "OpenAI",
-        "ja": "OpenAI",
-        "ko": "OpenAI",
-        "es": "OpenAI"
+        "zh-CN": "OpenAI"
       },
       "summary": {
         "en": "The maker of ChatGPT. Its API makes pictures with GPT Image and translates subtitles with GPT.",
-        "zh-CN": "ChatGPT 的开发者。它的 API 能用 GPT Image 生成图片，并用 GPT 翻译字幕。",
-        "ja": "ChatGPT の開発元。API で GPT Image による画像生成と、GPT による字幕の翻訳ができます。",
-        "ko": "ChatGPT를 만든 회사입니다. API로 GPT Image 이미지를 만들고, GPT로 자막을 번역합니다.",
-        "es": "Los creadores de ChatGPT. Su API crea imágenes con GPT Image y traduce subtítulos con GPT."
+        "zh-CN": "ChatGPT 的开发者。它的 API 能用 GPT Image 生成图片，并用 GPT 翻译字幕。"
       },
       "about": "OpenAI, with the person's own key",
       "on": false,

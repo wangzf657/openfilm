@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { PLUGIN_SCHEMA } from './plugin-manifest.mjs';
 
 const catalog = mkdtempSync(join(tmpdir(), 'of-plugins-catalog-'));
-const words = (en) => ({ en, 'zh-CN': en, ja: en, ko: en, es: en });
+const words = (en) => ({ en, 'zh-CN': en });
 /** A plugin of the catalog: its plugin.json, OpenFilm's part under its namespace, and each skill it brings. */
 const put = (id, ours, skills = {}) => {
   mkdirSync(join(catalog, id), { recursive: true });

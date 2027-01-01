@@ -14,17 +14,11 @@
       "order": 103,
       "title": {
         "en": "Cartesia",
-        "zh-CN": "Cartesia",
-        "ja": "Cartesia",
-        "ko": "Cartesia",
-        "es": "Cartesia"
+        "zh-CN": "Cartesia"
       },
       "summary": {
         "en": "Cartesia's Sonic voices: fast, natural speech timed word by word, in over forty languages.",
-        "zh-CN": "Cartesia 的 Sonic 语音：快速、自然、逐词计时的配音，支持四十多种语言。",
-        "ja": "Cartesia の Sonic 音声：速く自然で単語単位のタイミング付きナレーション。40 以上の言語に対応。",
-        "ko": "Cartesia의 Sonic 음성: 빠르고 자연스러우며 단어 단위 타이밍이 있는 내레이션, 40개 이상 언어 지원.",
-        "es": "Las voces Sonic de Cartesia: voz en off rápida y natural con cada palabra en su tiempo, en más de cuarenta idiomas."
+        "zh-CN": "Cartesia 的 Sonic 语音：快速、自然、逐词计时的配音，支持四十多种语言。"
       },
       "about": "Cartesia, with the person's own key",
       "on": false,

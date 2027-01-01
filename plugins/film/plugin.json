@@ -26,27 +26,18 @@
       "icon": "film",
       "title": {
         "en": "Film",
-        "zh-CN": "影片",
-        "ja": "映像",
-        "ko": "영상",
-        "es": "Película"
+        "zh-CN": "影片"
       },
       "summary": {
         "en": "The film itself: its format, its player and its engine, which the editors build on.",
-        "zh-CN": "影片本身：它的写法、播放器和引擎，各个编辑器都基于它。",
-        "ja": "映像そのもの：書き方、プレーヤー、エンジン。各エディターの土台です。",
-        "ko": "영상 그 자체: 작성 방식, 플레이어, 엔진. 모든 에디터의 기반이에요.",
-        "es": "La película en sí: su formato, su reproductor y su motor, en los que se basan los editores."
+        "zh-CN": "影片本身：它的写法、播放器和引擎，各个编辑器都基于它。"
       },
       "about": "the film's format, player and engine, which the editors build on",
       "actions": {
         "look": {
           "title": {
             "en": "Look at the film",
-            "zh-CN": "看片子",
-            "ja": "映像を確認",
-            "ko": "영상 확인",
-            "es": "Mirar el vídeo"
+            "zh-CN": "看片子"
           },
           "description": "Check the film and draw it: what it looks like and what is wrong. A time (4.5): that frame, full size. Several (0.3 2.6 8.4-8.8): one sheet, a frame for each time and three across each stretch. A stretch alone (3-6): a sheet of twelve frames across it. No time: a contact sheet of the whole film, twelve frames, with its sound and loudness. Twelve frames take about twice as long as a few. Every look checks that the same t draws the same picture. What is looked at is the project's film unless a web page (.html) or a media file is named first. Writes pictures under the project's .openfilm/cache/look/ and says their paths: read them to see. A project Studio has not shown yet is shown first, so the person watches.",
           "effects": "read",
@@ -94,10 +85,7 @@
         "render": {
           "title": {
             "en": "Render the film",
-            "zh-CN": "导出成片",
-            "ja": "映像を書き出す",
-            "ko": "영상 내보내기",
-            "es": "Exportar el vídeo"
+            "zh-CN": "导出成片"
           },
           "description": "Render the project's film to video. The whole film goes to <project>/<folder name>.mp4, beside film.html; a stretch (a-b) goes to .openfilm/cache/render/. A project Studio has not shown yet is shown first. Says where the file is.",
           "effects": "write",
@@ -126,7 +114,9 @@
               "hdr": {
                 "description": "HEVC Main 10 HLG delivery for supported BT.2020 HLG originals on Windows with NVIDIA hardware. Fails if unavailable.",
                 "type": "string",
-                "enum": ["hlg"]
+                "enum": [
+                  "hlg"
+                ]
               },
               "fps": {
                 "description": "Frame rate, decimals too (29.97); 30 without it.",
@@ -188,10 +178,7 @@
         "track": {
           "title": {
             "en": "Track a cutout",
-            "zh-CN": "跟踪抠像",
-            "ja": "切り抜きを追跡",
-            "ko": "오려내기 추적",
-            "es": "Seguir un recorte"
+            "zh-CN": "跟踪抠像"
           },
           "description": "Track a selected subject in a project video using local SAM 2.1. Downloads about 83 MB on first use. Writes a reusable mask and returns the CSS to add to the clip. The film stays unchanged until you apply that style.",
           "effects": "write",

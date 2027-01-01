@@ -14,17 +14,11 @@
       "order": 105,
       "title": {
         "en": "Google",
-        "zh-CN": "Google",
-        "ja": "Google",
-        "ko": "Google",
-        "es": "Google"
+        "zh-CN": "Google"
       },
       "summary": {
         "en": "Google's Gemini API, from Google AI Studio: Gemini voices and transcription, Nano Banana pictures and Veo video, with one key.",
-        "zh-CN": "Google 的 Gemini API（来自 Google AI Studio）：Gemini 配音与转写、Nano Banana 图片和 Veo 视频，一个 key 全部搞定。",
-        "ja": "Google AI Studio の Gemini API：Gemini の音声と書き起こし、Nano Banana の画像、Veo のビデオを一つのキーで。",
-        "ko": "Google AI Studio의 Gemini API: Gemini 음성과 받아쓰기, Nano Banana 이미지, Veo 비디오를 키 하나로.",
-        "es": "La API de Gemini de Google, desde Google AI Studio: voces y transcripción de Gemini, imágenes de Nano Banana y vídeo de Veo, con una sola clave."
+        "zh-CN": "Google 的 Gemini API（来自 Google AI Studio）：Gemini 配音与转写、Nano Banana 图片和 Veo 视频，一个 key 全部搞定。"
       },
       "about": "Google, with the person's own key",
       "on": false,

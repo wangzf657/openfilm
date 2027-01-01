@@ -14,17 +14,11 @@
       "order": 110,
       "title": {
         "en": "Pixabay",
-        "zh-CN": "Pixabay",
-        "ja": "Pixabay",
-        "ko": "Pixabay",
-        "es": "Pixabay"
+        "zh-CN": "Pixabay"
       },
       "summary": {
         "en": "Free stock pictures, illustrations and vectors, free to use in your films.",
-        "zh-CN": "免费的图库图片、插画和矢量图，可免费用在你的影片里。",
-        "ja": "無料のストック画像、イラスト、ベクター。映画に無料で使えます。",
-        "ko": "무료 스톡 이미지, 일러스트, 벡터로, 영화에 무료로 쓸 수 있습니다.",
-        "es": "Imágenes, ilustraciones y vectores de stock gratuitos, libres para usar en tus películas."
+        "zh-CN": "免费的图库图片、插画和矢量图，可免费用在你的影片里。"
       },
       "about": "Pixabay, with the person's own key",
       "on": false,

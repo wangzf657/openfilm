@@ -14,17 +14,11 @@
       "order": 117,
       "title": {
         "en": "Xiaomi MiMo",
-        "zh-CN": "Xiaomi MiMo",
-        "ja": "Xiaomi MiMo",
-        "ko": "Xiaomi MiMo",
-        "es": "Xiaomi MiMo"
+        "zh-CN": "Xiaomi MiMo"
       },
       "summary": {
         "en": "Xiaomi's MiMo models: natural speech and accurate transcription, at their best in Chinese.",
-        "zh-CN": "小米的 MiMo 模型：自然的语音合成和准确的转写，中文表现最好。",
-        "ja": "Xiaomi の MiMo モデル：自然な音声合成と正確な書き起こし。中国語で特に強みがあります。",
-        "ko": "Xiaomi의 MiMo 모델: 자연스러운 음성 합성과 정확한 받아쓰기, 특히 중국어에 강합니다.",
-        "es": "Los modelos MiMo de Xiaomi: voz natural y transcripción precisa, sobre todo en chino."
+        "zh-CN": "小米的 MiMo 模型：自然的语音合成和准确的转写，中文表现最好。"
       },
       "about": "Xiaomi MiMo, with the person's own key",
       "on": false,
