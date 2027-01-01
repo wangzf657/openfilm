@@ -7,12 +7,12 @@
 
 - **做的是什么**：把桌面版 OpenFilm（上游 0.5.8，`baseline` 分支 = `156f9320`）搬进普通浏览器。上游页面代码原样跑，
   换掉的只是宿主层（桌面主进程 → Web 宿主 `apps/web-host` ＋ 插件宿主 `plugins/web-host`）。
-- **现在在哪**：分支 `night-w33`（已 push 到 origin），在阶段 1 收口点 `web`（`563b5ea6`）之上 14 笔。整套能起来、
+- **现在在哪**：分支 `night-w33`（已 push 到 origin），在阶段 1 收口点 `web`（`563b5ea6`）之上（W31–W36 与本交接，`git log --oneline web..HEAD`）。整套能起来、
   能做片、能导出、能取走成片；智能体的回合、文件工具、看图、撤销都能用。
 - **最近一批（W36）**：启动并行化（热启动 4.31 s → 1.00 s）、会话列表 48 个串行请求 → 1 个、`/health` 不再起进程；
   修了智能体沙箱文件工具在线上"坏了一半"的问题（Windows 上 `read`/`edit`/`ls`/`glob` 全坏、项目外路径能读、图片被截）。
-- **还差什么**：页面侧两条缺陷（b8 提问卡、b12 技能栏为空）、对齐表逐行核对、上游合并机制、桌面对照基准；
-  四个改造目标里"提速 100 倍"与"砍量 90%"按数字都没达到，原因与还能做的见第 1、4 节。
+- **还差什么**：页面侧缺陷两条待查清（b8 提问卡——走查等错了元素，真因有两条待验证的线索；b12 技能栏为空）、对齐表逐行核对、
+  上游合并机制、桌面对照基准；四个改造目标里"提速 100 倍"与"砍量 90%"按数字都没达到，原因与还能做的见第 1、4 节。
 - **怎么接**：读 `AGENTS.md` → 按第 5 节把栈起起来、跑一遍冒烟 → 从 4.1 开始。
 
 ## 1. 改造目标与最终目的
@@ -50,7 +50,7 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 | --- | --- | --- |
 | `baseline` / `origin/baseline` | `156f9320` | 上游 OpenFilm 0.5.8 的 main；判断"是不是上游文件"的唯一依据（`git cat-file -e baseline:<路径>`） |
 | `web`（只在本地） | `563b5ea6` | 阶段 1 收口点（删除收口、B9 总验证） |
-| `night-w33` / `origin/night-w33` | 见 `git log -15` | **当前工作线**，在 `web` 之上 14 笔：B10 清理、W31 codemap、W32 基线换分支、W33–W35 夜间打磨、W36 实测与沙箱修复、本交接 |
+| `night-w33` / `origin/night-w33` | 见 `git log -15` | **当前工作线**，在 `web` 之上：B10 清理、W31 codemap、W32 基线换分支、W33–W35 夜间打磨、W36 实测与沙箱修复、本交接 |
 | `main` / `origin/dev-0.1` | `fa86fbd4` | W32 的文档提交，是 `night-w33` 的祖先；`main` 不再当基线用 |
 
 ### 2.2 能做什么（2027-01-01 实测，本机 Windows、Node 22）
@@ -129,18 +129,41 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 
 每条的流程：复现 → 定位 → 修 → `WALK_ONLY` 复跑对应行 → 截图记档。走查行依赖 b1 建的项目，**不能单跑**，要带上 b1。
 
-**b8 智能体交互：提问卡片、命令确认、停止**（`e2e/web-host/walk-mainline.mjs`，`row('b8'`）
+**b8 智能体交互：提问卡片、命令确认、停止**（`e2e/web-host/walk-mainline.mjs`，`row('b8'`；b8 在自己独立的无痕浏览器上下文里跑，页面是 Chat 模式）
 
-2027-01-01 一跑：中途停止 ✓；命令确认卡出现 ✓（按钮"不允许 / Allow / Skip"）；点 "Allow" 30 秒超时 ✗；提问卡 `[data-asks]` 没出现 ✗。
+两跑的现象（2027-01-01）：中途停止 ✓；提问那一轮，回合的步骤行出现了"已询问你"，但输入框上方没有提问卡 ✗；
+整跑那次确认卡出现过、点 "Allow" 30 秒超时 ✗；单跑那次确认卡 120 秒没出 ✗。
 
-- 提问那一步脚本只等固定 12 秒；那一轮显示"处理了 5s · 1 个步骤"后就没有卡片。先确认模型到底有没有调 `ask_person`
-  （原始事件流里 `question` 事件带 requestId）：`WALK_NET=1` 跑一遍，b8 的独立浏览器现在也记进 `.dev/walk/net.log`；
-  再看 `<项目>/.openfilm/logs/<turn>.model.jsonl` 的调用次数。
-- "Allow" 点击：`page2.getByText('Allow', { exact: true }).first()` 超时，而截图里按钮在。最可能是 `first()` 命中了 DOM 里
-  更靠前的隐藏同名文本；改成 `page2.locator('[role=alertdialog]').getByRole('button', { name: 'Allow', exact: true })` 再试。
-  **这是判断，没验证。**
-- 阶段 0 时两种卡都不出（页面侧不挂）；现在确认卡能出，说明页面侧基本好了，剩下的是时序或选择器。
-- 验收：`WALK_ONLY=b1,b7,b8,b1-out WALK_NET=1 node apps/web-host/start.mjs --walk`，b8 行"通过"。
+**已查实（读了代码与截图）**：
+
+- 走查第二步等的 `[data-asks]` **不是智能体的提问卡**：它是输入框自带的卡，按正在敲的草稿文本推断（`apps/desktop/chat/src/App.tsx`
+  的 `askOf(followUp, …)`，挂在 `data-prompt-shell` 上）。智能体的提问永远不会产生它——这一步的选择器是错的，
+  阶段 0 记录（`09-walkthrough` 缺陷 1）里的写法也是。
+- 智能体的提问卡是 `LocalAgentQuestionCard` → `TurnQuestionCard`（`role="dialog"`），挂在输入框上方的 `data-composer-cards` 里，
+  条件是 `localTurn.state.question` 有值；它在 `apps/desktop/chat/src/lib/local-agent-run.ts` 的 `ask()` 里与"已询问你"那一行
+  **同一次**赋值。命令确认卡是 `AgentPermissionCard`（`role="alertdialog"`），来自 `state.permission`（同文件 `dispatch()`）。
+  页面上还有别的 `role="alertdialog"`（花费确认 `SpendAskCard`、撤销确认），单用 `[role=alertdialog]` 会认错。
+- "有行、没卡"的两种可能，**都没验证**：(a) 那一行来自 `tool_call` 路径（`local-agent-run.ts` 359–373 行的 `pendingAsk`），
+  `question` 事件没有走到 `dispatch()`；(b) 走到了，但这个回合是 `interrupted`（759–762 行：被中断的回合，提问与确认一律自动答
+  null、不显示）——b8 第一步刚停止过一个回合。可以排除的：服务端发的形状（`apps/agent/app/main.py` 的 `_question_event`）
+  与页面期待的（`lib/desktop-bridge.ts` 的 `LocalAgentQuestion`）对得上，`bridge-web-protocol.mjs` 也原样转发。
+- 第三步（curl）在单跑那次**没有跑起来**：页面发起了它（`history/turns/<id>/start` 答 ok），但那条消息下面没有状态行，
+  Python 服务只记到 2 个 `POST /turns`（页面发起了 3 个回合）。与 4.5 的"回合进行中不能转向"一致：上一轮停在提问上没结束，
+  下一条消息就发不出去。确认卡那一步要等提问有了着落（答掉或跳过）才判得了，或者换一个新会话再发。
+- 整跑那次"点 Allow 超时"：`page2.getByText('Allow', { exact: true }).first()` 超时而截图里按钮在，最可能是 `first()` 命中了
+  DOM 里更靠前的隐藏同名文本。**这是判断，没验证。**
+
+下一步（按序）：先写一个探针把页面收到的事件流打出来（`local-agent-run.ts` 里 `bridge.onEvent` 的入口，或直接 `curl` Python 服务的
+`POST /turns` 让它提问、读 NDJSON），定下 `question` 事件到没到、到的时候回合是不是 `interrupted`；按结果修页面侧或本分支的桥接
+（页面侧的改动要登记 `web-patches.md`）；最后把走查这一行改对——提问卡等 `[data-composer-cards] [role=dialog]`，
+点 Allow 用 `page2.locator('[data-composer-cards] [role=alertdialog]').getByRole('button', { name: 'Allow', exact: true })`。
+
+走查脚本自己在这行里的三处：失败截图拍的是主页面而不是 `page2`（看不到卡片）；第三步在上一轮还等着回答时就发消息；
+`b1-out` 会把项目删掉，连同 `.openfilm/logs`——要读回合日志（`<turn>.model.jsonl`）就别带它。
+`WALK_NET=1` 记的是 HTTP 往返（`history/turns/<id>/start`、`chat/turn` 保存、`chat/changes`），**回合的事件流不在里面**。
+
+验收：`WALK_ONLY=b1,b8,b1-out WALK_NET=1 node apps/web-host/start.mjs --walk`，b8 行"通过"。这条命令已实跑：三行都会执行，
+b8 不需要别的行（b1 可能因时序报缺陷，见下，不影响 b8）。
 
 **b12 技能栏为空**
 
@@ -156,8 +179,8 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 
 **走查脚本自身的两处**
 
-- b1 偶发：2027-01-01 四跑一败——"放进片子后时间线上没有片段"，截图里资源库还在"正在添加…"（60 秒 1080p 素材在生成
-  720P 代理）。把固定等待改成等"正在添加"消失。
+- b1 偶发：2027-01-01 五跑两败——"放进片子后时间线上没有片段"，截图里资源库还在"正在添加…"（60 秒 1080p 素材在生成
+  720P 代理）。把固定等待改成等"正在添加"消失。它不影响后面的行：项目已经建好，b8 照常跑。
 - `WALK_NET=1` 把页面发出的 `chat/*`、`history/turns/*`、`skills/*` 请求与响应记到 `.dev/walk/net.log`（地址不含 key）。
 
 ### 4.2 W4-1 对齐表逐行核对
@@ -174,6 +197,8 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 3. 把流程写成一页文档（放 `docs/`），并在 `AGENTS.md` 的"查哪里"加指针。
 
 需要网络（`git fetch upstream`）。本机离线时记"未做、原因"，不要伪造结果。
+另外：本机只配了 `origin` 一个远端，仓库里没有记录上游地址（`package.json` 没有 `repository` 字段）——地址要项目
+负责人给，不要猜。第 3 条的机制文档不依赖网络，可以先写，合并真正跑过之后再补实测。
 
 ### 4.4 W4-3 / W4-4 桌面对照基准
 
@@ -184,7 +209,7 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 
 三条里"下载不支持 Range"已在 W33 补上。剩两条，各出"补齐 / 接受"的建议（带数字与代价），**记入文档供项目负责人定，不替他决定**：
 
-- 回合进行中不能转向（发新消息要等这一轮结束）。
+- 回合进行中不能转向（发新消息要等这一轮结束）。b8 单跑里见到了实例：上一轮停在提问上没结束，下一条消息发起成功却没有跑（4.1）。
 - 对话压缩后不重带上文。
 
 ### 4.6 目标 1（提速）还能做的
@@ -197,6 +222,7 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 | 首屏过度拉取 | App 启动无条件拉 17–18 MB，`/api/library` 一个 9.4 MB，欢迎页用不上 | 上游页面（登记 W#） | 延迟到资源库打开时再拉 |
 | `/api/saved/wall`、`/api/storage/hint` | 各 0.5–0.8 s，与项目列表并行、不挡 | 上游路由 | 收益小，后放 |
 | 智能体回合时延 | **没量过**。模型思考 ＋ 工具调用次数 ＋ 每次工具调用起一个 bash/python 进程 | 提示词、技能、工具实现 | 先量：`.openfilm/logs/<turn>.model.jsonl` 有每次调用的 token；冒烟一回合从发出到 done 的时间 |
+| 输入框的草稿保存 | 每敲一个字符 `POST chat/draft` 一次：b8 三条约 140 字的消息共 159 次【实测：次数；单次耗时没量】 | 上游页面（`apps/desktop/chat`） | 先量单次耗时；本地环回下多半不值得动，记一笔即可 |
 | 压缩 | 本地环回无净收益（已量） | — | 不做 |
 
 ### 4.7 目标 2（砍量）还能做的
@@ -281,6 +307,7 @@ node apps/web-host/start.mjs --walk        # 主线走查；WALK_ONLY=b1,b8,b1-o
 ## 7. 需要项目负责人提供的
 
 - `.env.local` 的三个值（不入库、不外传）；GitHub 上 `origin` 的 push 权限。
+- 上游 OpenFilm 仓库的地址（W5-4 合并要用；本机没有配 `upstream` 远端）。
 - `docs/superpowers/plans/` 下的计划原文（不入库）：`2026-12-27-openfilm-web-saas-phase2.md`（阶段 2）、`1226-2`（总计划）。
 - 4.5 两条差异的去留决定；SaaS 的具体需求（若要做）。
 - W4-3/W4-4 要用的官方桌面安装包（若要做对照）。
