@@ -55,5 +55,6 @@
 - `docs/phase0/02-facts.zh-CN.md`：环境坑、调用点、接口形状的核实结果；第 18 条是失败归类
 - `docs/phase1/w0-log.zh-CN.md`：删后总验证与本机失败分类
 - `docs/phase1/w33-log.zh-CN.md`：夜间打磨批次（W33–W35）的改动与验证口径
+- `docs/phase1/w36-perf.zh-CN.md`：启动与首屏的实测（改前改后的数字）；沙箱文件工具在 Windows 上坏在哪、怎么修的
 - `docs/phase1/c7-rules.zh-CN.md`：智能体哪些命令要先问人（`apps/agent/app/confirm.py` 按它执行）
 - `plugins/README.md`：插件写法；`plugins/film/SPEC.md`：`film.html` 格式
