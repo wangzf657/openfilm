@@ -17,7 +17,7 @@
 - `apps/desktop/shell/bridge-web-stream.mjs`（新文件）：把回合流编排（`pump`/`turn`/`answer`/`cancel`/`releaseAwaiting`）从 `bridge.web.ts` 抽出来，挂起时按住 prompt 的 promise（`held` 表），直到回答那条流的 `done`（或 cancel）才 resolve；回答的 POST 只等请求受理（卡立即收），续跑流在后台灌回页面。嵌套提问（回答里又问）链到同一个 hold。`bridge.web.ts` 改用该模块，行为照旧。
 - `apps/agent/app/main.py` 的 `_question_event`：ask_person 的 interrupt 是 HITL 中间件的信封（`{'action_requests': […args.question…]}`），之前 `str(dict)` 整包上卡——修后挖出 `args.question`，卡上显示「成片要横屏还是竖屏？」而不是原始 JSON。
 
-**测试**：`apps/desktop/shell/bridge-web-stream.test.mjs` 6 条（挂起保持、cancel 释放、断流失败、提问时断流保持、回答失败使回合失败、嵌套提问链），登记进 `apps/desktop` 的 `test` 脚本；`apps/agent/tests/test_confirm.py` 加 2 条信封形状。desktop 44/0、agent pytest 全绿、`tsc -p shell` 0 败。
+**测试**：`apps/desktop/shell/bridge-web-stream.test.mjs` 8 条（挂起保持、cancel 释放、断流失败、提问时断流保持、回答失败使回合失败、嵌套提问链、暂存与清理），登记进 `apps/desktop` 的 `test` 脚本；`apps/agent/tests/test_confirm.py` 加 2 条信封形状。desktop 套件 46/0、agent pytest 全绿、`tsc -p shell` 0 败。
 
 **修后探针（同一路径复跑）**：卡出现后保持（busy 一直 true），文案为人话；服务原始流同样干净。
 
@@ -48,12 +48,57 @@
 库原有行为（相对路径、`..`、空字符、`~`）不变。`WorkspaceSandbox` 建出来时把自己的根登记进翻译表。
 
 **测试**：`test_sandbox.py` 加 2 条（门的行为：内/外/大小写/原有拼写与拒绝不变；文件工具吃项目真实路径）。
-agent 套件 25 过 6 跳。修后复跑 `--smoke` 两次：一次 12 个工具结果全 completed；一次 SMOKE OK 且唯一的
+agent 套件 26 过 6 跳。修后复跑 `--smoke` 两次：一次 12 个工具结果全 completed；一次 SMOKE OK 且唯一的
 failed 是模型试图写进**另一个项目**（`Projects\demo`，本轮项目是 `demo 13`）——项目隔离按设计拒绝，
 模型换对路径后完成导出。项目内的盘符路径两次都直接成功。
 
 另记：第一次修后冒烟 SMOKE FAILED，原因是模型做完片子没导出、用文本问了句「需要配乐或音效」就结束
 （done ok、12 个工具全 completed）——模型行为的随机性，重跑即过，不是代码回归。
+
+## B（4.2）：对齐表逐行核对——出口表已出
+
+B1–B17 ＋ 头像/审查/b1-out 逐行核对的结论与差异口径全在 `docs/phase1/phase2-exit.zh-CN.md`：
+**通过 17 / 替代 2 / 缺陷 0**（替代是 b10、b12 的走查口径行；差异逐行写明接受还是修）。
+
+## C（4.8）：六个没探过的面——探完，C6 收尾复跑
+
+- **挂在确认卡时取消（C1）**：服务级探针——挂在确认卡的回合收 `/cancel`：流以 stop（cancelled）收尾、线程释放，
+  同线程的下一条消息照常跑。页面侧行为由回合流测试钉住（cancel 释放按住的 prompt）。
+- **刷新后回答提问卡（C2）**：修前刷新后卡一去不回（会话只在内存）；修后会话与待答事件随 sessionStorage 走、
+  `running()` 回报，页面恢复卡并可 `/answer` 续跑（探针修前修后各一跑，提交 6a7b2a90）。
+- **服务重启（C3）**：回合进行中杀掉 Python 服务——流断、回合按 W34 的口径算失败、页面不出假完成；
+  重启后同一线程带着上下文继续（checkpoint 在磁盘）。
+- **两个项目同时跑（C4）**：真模型探针不稳定（模型不总按剧本跑工具），改成确定性测试钉死：一个沙箱
+  `stop_running` 只杀自己的进程树，另一个项目的 `sleep` 照常跑完（退出码 124 vs 0，提交 2e5f6e7e）。
+- **撤销更早一轮（C5）**：Studio 的 `/api/projects/<id>/history/turns/<turnId>/undo` 对任意轮都返回
+  `restored:1, missed:[]`——后端支持任意轮（curl 要带 `Origin` 头，否则 403）；页面按上游设计只在最后一轮的
+  卡上挂 Undo，接受不改。
+- **在线装技能（C6）**：错误路径干净（非 https、仓库不存在都好好报错）。真装的定因【实测 2027-01-02】：本机网络对
+  `raw.githubusercontent.com` **不通**（`UND_ERR_CONNECT_TIMEOUT`），而 `api.github.com`、`github.com`、`codeload.github.com`
+  都通——GitHub 技能的内容下载全走 raw 域，5 次重试（带退避，总约 62 秒）后 CLI 给出干净的 502 文案「Could not reach
+  GitHub」（直接调 `previewSkills` 验证；最初判「网络不通」只说对了一半，github.com 本身是通的）。页面那条路上，62 秒的
+  重试会让浏览器的请求先断（`Failed to fetch`），UI 拿不到那句 JSON 报错——已知边界，修不修（路由超时对齐或镜像）由负责人定。
+  现成的口子：宿主可用 `setRepositoryNetwork()`（`studio/server/repository-network.mjs`）注入带代理的 fetch/git 环境，
+  桌面版有这个口子、web 宿主没设。**真装记未做：网络受限，本机做不成。**
+
+## C 附：20 条评测复跑（2027-01-02）【实测】
+
+**17/20**（`apps/agent/eval/run.py --round 终版`，写 `docs/phase0/06-eval.csv`；结果 csv 已随批提交）。两个门槛口径都如实报：
+批次规矩的门槛 17/20 **达标**；`run.py` 自己的 0.9 线是 `max(16, 18)` = **18/20，差 1 条**（退出码 1）。无 429、无模型报错，
+20 条全部跑完（共约 50 分钟，单条 20–366 秒）。
+
+三条败因（#7、#8、#10，全是字幕与文字类）是**同一个模式：评测夹具与提示词对不上**，智能体的行为本身合理——
+
+- **#7**：提示词说「assets 里有 demo.mp4（有人声）」，实际夹具的 demo.mp4 **没有音轨**（只有 H.264 视频流）。智能体装好
+  本地 Whisper 后如实报告无声音可转写、列出两条路求确认——`done` 正常、期望的 VTT 自然没有。
+- **#8**：把标题放大 1.5 倍、改色 #ffd400——智能体改了项目里**存在的** `title.html`（120→180px，画面核对过），判据找的
+  `film.html` 在夹具里根本没有。
+- **#10**：提示词说「字幕现在从头显示到尾」，夹具里**没有 film.html 也没有字幕轨**。智能体如实说找不到那条字幕、请人指认
+  位置——判据只看文件，file False。
+
+与上一批（2026-12-27，`eval-a8bdaa`，也是 17/20）对照：#7、#10 两批同型失败，本批 #8 换掉了上批的 #14——失败面稳定在
+字幕与文字类，**不是 W37 的回归**。修法（留给负责人/后续批）：把夹具建出提示词假定之物（带音轨的 demo.mp4、带标题与
+字幕轨的 film.html），或提示词改成自建；**改了评测集要重新对齐阶段 0 的基线口径**，本批不动。
 
 ## E（4.7 目标 2）：插件 json 的 es/ja/ko 词条剥离——已做
 
@@ -93,7 +138,9 @@ failed 是模型试图写进**另一个项目**（`Projects\demo`，本轮项目
 探针修前修后各一次】。走查 b1/b12/b1-out 复跑过、SMOKE OK、库测试 16/16 绿。下一刀候选：
 `/api/library/voices`（1.23 MB，hearing/ToolsPanel 在首页拉）。
 
-## H（4.5）：已知差异的去留建议（供负责人定，未替他决定）**1. 回合进行中不能转向**（发新消息要等这一轮结束；`bridge.web.ts` 声明 `steering: false`，A2 定的）
+## H（4.5）：已知差异的去留建议（供负责人定，未替他决定）
+
+**1. 回合进行中不能转向**（发新消息要等这一轮结束；`bridge.web.ts` 声明 `steering: false`，A2 定的）
 
 - 现状【实测】：输入框在回合进行中显示「停止任务」，新消息排队到回合结束；b8 单跑曾见上一轮停在提问
   上时下一条消息发起成功却不跑（4.1）。W37 修桥后，提问会等在卡上、输入框保持忙碌直到回答——与桌面
@@ -114,7 +161,16 @@ failed 是模型试图写进**另一个项目**（`Projects\demo`，本轮项目
 - 接受代价：零——压缩不发生，这条差异现在不触发。
 - **建议：接受**，并把「若未来引入压缩，恢复时要重带上下文」作为前提条件留在 main.py 的注释里。
 
+## I（W4-3/W4-4 桌面对照）：未做——缺安装包
+
+本机与 `D:\ProgramData\Videos\OpenFilm` 下都没有桌面版安装包或可执行体（找过：`.dev/`、Downloads、程序数据目录），
+按批次规矩不硬比。桌面对照的两处引用口径（提问期间进程存活、Undo 只挂最后一轮卡）都已在 A1/C5 用
+「读桌面源码 ＋ web 实测」的方式单独核实，见上。补做条件：负责人提供桌面安装包后，对照 W4-3（回合转向）
+与 W4-4（压缩）两条行为。
+
 ## 决策记录
 1. **web 桥在挂起时按住 prompt 的 promise，而不是给页面补 done**。理由：页面回合的生命周期由 `runLocalAgentTurn` 的收尾（seal/turnByKey）管着，提前返回必然清卡；按住是桌面进程行为的等价物，改动面小且有测试。可推翻：若阶段 2 的多用户服务改为服务端持有回合状态（页面无状态轮询），这个 hold 就该跟着换。
 2. **提问文案挖取放在服务端（`_question_event`）而不是页面**。理由：事件形状是服务契约，桌面/评测同吃这条流；页面不再各修一遍。可推翻：若上游页面对 question 的渲染另有约定（比如要原始 JSON），再挪。
 3. **b8/b12 判为走查脚本错误，不改上游页面**。理由：两处的选择器与页面真实 DOM 对不上（探针/代码都核实），页面行为本身正确。可推翻：若后续发现页面在别的路径也漏挂卡。
+4. **评测复跑记 17/20（批次门槛达标），评测集夹具不动**。理由：三条败因是夹具与提示词对不上、智能体行为合理；改夹具要重新对齐阶段 0 基线，属评测集的修订，不该混进功能批次。可推翻：负责人决定修夹具后按新口径重跑。
+5. **C6 真装记未做，不为它改代码**。理由：raw.githubusercontent.com 不通是网络限制，代码路径的重试与报错已验证干净；加镜像/代理是部署决策。可推翻：负责人提供代理后，用 `setRepositoryNetwork()` 注入即可复验。

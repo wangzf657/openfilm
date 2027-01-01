@@ -41,7 +41,7 @@
 ## 现在就红的（不是你的回归）
 
 - 上游全套在本机（Windows）有环境型失败：HDR 色调映射、临时目录 8.3 短名、`COMSPEC` 大小写、无头 Chromium 超时、并行时序偶现。先隔离单跑，再判断是不是自己引入的。
-- `pnpm check:local` 里的 gitleaks 步骤要求装 gitleaks（本机没装会直接报错）；`node scripts/audit-public.mjs --no-secrets` 可先跑文案部分（W33 起为 0 finding：分支自带的中文外层文档与 `start.mjs` 的中文提示按语言政策豁免，strays 测试夹具里的虚构家目录改成了审计占位符）。
+- `pnpm check:local` 的第四段是 `gitleaks git --log-opts=HEAD …`，要先装 gitleaks（Windows：`winget install Gitleaks.Gitleaks`，或从 github.com/gitleaks/gitleaks/releases 下二进制放进 PATH；没装会直接报错，装好前用 `node scripts/audit-public.mjs --no-secrets` 先跑文案部分，W33 起为 0 finding：分支自带的中文外层文档与 `start.mjs` 的中文提示按语言政策豁免，strays 测试夹具里的虚构家目录改成了审计占位符）。
 
 ## 文档现状
 
@@ -58,4 +58,7 @@
 - `docs/phase1/w36-perf.zh-CN.md`：启动与首屏的实测（改前改后的数字）；沙箱文件工具在 Windows 上坏在哪、怎么修的
 - `docs/phase1/c7-rules.zh-CN.md`：智能体哪些命令要先问人（`apps/agent/app/confirm.py` 按它执行）
 - `docs/phase1/handoff.zh-CN.md`：交接文档——改造目标与达成口径、现状、剩余工作的顺序与线索、接手规矩与坑
+- `docs/phase1/phase2-exit.zh-CN.md`：阶段 2 的出口表（B1–B17 逐行核对：通过/替代/缺陷与差异口径）
+- `docs/phase1/w37-log.zh-CN.md`：W37 批次（b8 提问卡的桥接修复、b12/b1 走查选择器、沙箱路径门、插件 json 语言词条剥离、回合时延与首屏实测）
+- `docs/upstream-merge.zh-CN.md`：上游合并的机制与流程（合并前先读；上游地址还没有，要项目负责人给）
 - `plugins/README.md`：插件写法；`plugins/film/SPEC.md`：`film.html` 格式
