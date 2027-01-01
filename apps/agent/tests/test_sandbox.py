@@ -191,3 +191,35 @@ def test_a_git_bash_absolute_path_names_the_same_file_inside_the_project(tmp_pat
     assert said.error is None and said.file_data and "<!doctype html>" in said.file_data["content"]
     with pytest.raises(PermissionError):
         box.real("/d/somewhere/else/film.html")
+
+
+def test_the_middleware_gate_takes_a_windows_absolute_path_inside_the_project(tmp_path):
+    """The middleware validates every path before the backend: the library's validate_path refused
+    every drive path, and the model gives the project's real path (2027-01-02 smoke: two failed
+    write_file calls). Inside a served project it becomes its virtual form; outside it is refused."""
+    from app.sandbox import _validate_path as validate_path
+
+    box = WorkspaceSandbox(str(tmp_path))  # its root is what the gate translates against
+    (tmp_path / "title.html").write_text("<!doctype html>", encoding="utf-8")
+    assert validate_path(str(tmp_path / "title.html")) == "/title.html"
+    assert validate_path(str(tmp_path)) == "/"
+    # Windows compares without case: the model may spell the drive either way
+    assert validate_path(str(tmp_path).upper() + "\\" + "title.html") == "/title.html"
+    # the first spelling the tools already took, and the refusals, keep their old behavior
+    assert validate_path("title.html") == "/title.html"
+    assert validate_path("/title.html") == "/title.html"
+    with pytest.raises(ValueError):
+        validate_path("D:\\somewhere\\else\\title.html" if str(tmp_path)[:2].upper() == "D:" else "C:\\somewhere\\else\\title.html")
+    with pytest.raises(ValueError):
+        validate_path(str(tmp_path / "..\\outside.txt"))
+    with pytest.raises(ValueError):
+        validate_path("title.html\0x")
+
+
+def test_the_file_tools_take_the_project_s_real_windows_path(tmp_path):
+    box = WorkspaceSandbox(str(tmp_path))
+    said = box.write(str(tmp_path / "title.html"), "<!doctype html>")
+    assert said.error is None, said
+    assert (tmp_path / "title.html").read_text(encoding="utf-8") == "<!doctype html>"
+    read = box.read(str(tmp_path / "title.html"))
+    assert read.error is None and read.file_data and "<!doctype html>" in read.file_data["content"]

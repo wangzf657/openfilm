@@ -48,6 +48,31 @@ def test_a_permission_interrupt_is_the_chat_s_card():
     assert event["params"]["options"][0]["kind"] == "allow_once"
 
 
+def test_ask_person_s_envelope_gives_the_question_not_the_json():
+    """The HITL middleware's envelope ({'action_requests': [...]}) is not what a person reads:
+    the card takes ask_person's question out of args (W37's b8 probe — the card showed str(dict))."""
+    class Asked:
+        id = "ask-1"
+        value = {"action_requests": [{"name": "ask_person", "args": {"question": "成片要横屏还是竖屏？"}}]}
+
+    event = _question_event(Asked())
+    assert event["kind"] == "question"
+    assert event["requestId"] == "ask-1"
+    assert event["message"] == "成片要横屏还是竖屏？"
+    assert event["questions"][0]["question"] == "成片要横屏还是竖屏？"
+
+
+def test_a_question_left_whole_stays_whole():
+    """An interrupt whose value is already a plain string (or carries nothing readable) goes as it is."""
+
+    class Asked:
+        id = "ask-2"
+        value = "一句人话"
+
+    event = _question_event(Asked())
+    assert event["message"] == "一句人话"
+
+
 def test_outside_a_turn_the_gate_lets_the_command_run(tmp_path):
     box = WorkspaceSandbox(str(tmp_path))
     said = box.execute("ping -n 1 127.0.0.1" if os.name == "nt" else "ping -c 1 127.0.0.1")

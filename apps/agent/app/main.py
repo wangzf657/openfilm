@@ -340,6 +340,21 @@ def _from_updates(chunk: dict) -> list[str]:
     return said
 
 
+def _question_text(value) -> str:
+    """The person-readable question. ask_person's interrupt is the HITL middleware's envelope
+    ({'action_requests': [{'name': …, 'args': {'question': …}}]}): the question sits in args, and
+    str() of the envelope is what the card showed before (W37's b8 probe)."""
+    if isinstance(value, dict):
+        for request in value.get("action_requests") or []:
+            if not isinstance(request, dict):
+                continue
+            args = request.get("args")
+            if isinstance(args, dict) and isinstance(args.get("question"), str) and args["question"].strip():
+                return args["question"]
+    text = _text_of(value)
+    return text or str(value)
+
+
 def _question_event(asked) -> dict:
     value = getattr(asked, "value", asked)
     # a command waiting for its allow (C7): the chat's permission card takes an ACP-shaped params
@@ -352,7 +367,7 @@ def _question_event(asked) -> dict:
                 {"optionId": "deny", "name": "Skip", "kind": "reject_once"},
             ]},
         }
-    text = _text_of(value) or str(value)
+    text = _question_text(value)
     return {
         "kind": "question", "requestId": str(getattr(asked, "id", "")) or uuid.uuid4().hex,
         "message": text, "toolCallId": None,

@@ -35,6 +35,62 @@ from langgraph.types import interrupt
 
 from .confirm import needs_confirm
 
+# ── the middleware's path gate ────────────────────────────────────────────────
+# deepagents' middleware validates every tool path before the backend sees it, and its validate_path
+# refuses every Windows absolute path. The model gives that spelling too: the smoke of 2027-01-02 had
+# write_file fail twice on the project's real path — the fourth form after /x, a backslash relative
+# and Git Bash's /d/… (each handled before). One that lands inside a served project is translated to
+# its virtual form here, so the tool takes it as if the model had said /x; one outside keeps the
+# refusal. The library imports validate_path by name into four modules, so each importer gets the
+# patched one — a patch on the defining module would not be seen.
+_PROJECT_ROOTS: set[Path] = set()
+_WINDOWS_PATH = re.compile(r"^[a-zA-Z]:[/\\]")
+_library_validate_path = None
+
+
+def _virtual_if_inside(path: str) -> str | None:
+    """The path's virtual form (`/x`) when it names a place inside a served project, else None.
+    Windows compares paths without case, so the containment test does the same."""
+    candidate = Path(path)
+    try:
+        real = str(candidate.resolve())
+    except OSError:
+        return None
+    for root in _PROJECT_ROOTS:
+        base = str(root)
+        if os.path.normcase(real) == os.path.normcase(base):
+            return "/"
+        cut = base.rstrip("\\/") + os.sep
+        if os.path.normcase(real).startswith(os.path.normcase(cut)):
+            return "/" + Path(real[len(cut):]).as_posix()
+    return None
+
+
+def _validate_path(path: str) -> str:
+    if _library_validate_path is None:
+        raise RuntimeError("validate_path not patched")
+    if _WINDOWS_PATH.match(path):
+        virtual = _virtual_if_inside(path)
+        if virtual is not None:
+            return virtual
+    return _library_validate_path(path)
+
+
+def _patch_validate_path() -> None:
+    global _library_validate_path
+    import deepagents.backends.utils as _utils
+    import deepagents.middleware._fs_interrupt as _fs_interrupt
+    import deepagents.middleware._skill_tools as _skill_tools
+    import deepagents.middleware.filesystem as _filesystem
+    import deepagents.middleware.skills as _skills
+
+    _library_validate_path = _utils.validate_path
+    for module in (_utils, _fs_interrupt, _skill_tools, _filesystem, _skills):
+        module.validate_path = _validate_path
+
+
+_patch_validate_path()
+
 # On Windows the `bash` on the PATH may be WSL's (C:\Windows\System32\bash.exe), whose drives
 # and PATH are wrong. Pick in order: OPENFILM_GIT_BASH → the usual Git install spots → a bash
 # on the PATH that is not one of those (2026-12-25, found by running this).
@@ -125,6 +181,8 @@ class WorkspaceSandbox(BaseSandbox):
         self._running: set[subprocess.Popen] = set()
         self._killed: set[int] = set()
         self._lock = threading.Lock()
+        # the middleware's path gate translates this project's real Windows path too (see its note)
+        _PROJECT_ROOTS.add(self.root)
 
     @property
     def id(self) -> str:
