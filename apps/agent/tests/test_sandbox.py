@@ -223,3 +223,31 @@ def test_the_file_tools_take_the_project_s_real_windows_path(tmp_path):
     assert (tmp_path / "title.html").read_text(encoding="utf-8") == "<!doctype html>"
     read = box.read(str(tmp_path / "title.html"))
     assert read.error is None and read.file_data and "<!doctype html>" in read.file_data["content"]
+
+
+def test_stopping_one_project_leaves_another_s_command_running(tmp_path):
+    """Each turn has its own sandbox; a cancel kills only that one's command tree (handoff 4.8:
+    two projects at once — W37 turned the model-driven probe into this deterministic test)."""
+    import threading
+
+    a = WorkspaceSandbox(str(tmp_path / "a"), timeout=120)
+    b = WorkspaceSandbox(str(tmp_path / "b"), timeout=120)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    said = {}
+
+    def run(name, box):
+        said[name] = box.execute("sleep 30")
+
+    ta = threading.Thread(target=run, args=("a", a))
+    tb = threading.Thread(target=run, args=("b", b))
+    ta.start()
+    tb.start()
+    threading.Event().wait(1.5)  # both mid-sleep now
+    a.stop_running()
+    ta.join(timeout=30)
+    tb.join(timeout=60)
+    assert not ta.is_alive() and not tb.is_alive()
+    assert said["a"].exit_code == 124, said["a"]
+    assert said["b"].exit_code == 0, said["b"]
+    b.stop_running()
