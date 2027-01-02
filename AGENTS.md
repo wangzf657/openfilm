@@ -57,8 +57,8 @@
 - `docs/phase1/w33-log.zh-CN.md`：夜间打磨批次（W33–W35）的改动与验证口径
 - `docs/phase1/w36-perf.zh-CN.md`：启动与首屏的实测（改前改后的数字）；沙箱文件工具在 Windows 上坏在哪、怎么修的
 - `docs/phase1/c7-rules.zh-CN.md`：智能体哪些命令要先问人（`apps/agent/app/confirm.py` 按它执行）
-- `docs/phase1/handoff.zh-CN.md`：交接文档——改造目标与达成口径、现状、剩余工作的顺序与线索、接手规矩与坑
+- `docs/phase1/handoff.zh-CN.md`：交接文档——改造目标与达成口径（2027-01-02 改成可验证的指标）、现状、落地计划的顺序与线索、接手规矩与坑
 - `docs/phase1/phase2-exit.zh-CN.md`：阶段 2 的出口表（B1–B17 逐行核对：通过/替代/缺陷与差异口径）
-- `docs/phase1/w37-log.zh-CN.md`：W37 批次（b8 提问卡的桥接修复、b12/b1 走查选择器、沙箱路径门、插件 json 语言词条剥离、回合时延与首屏实测）
+- `docs/phase1/w37-log.zh-CN.md`：W37 批次（b8 提问卡的桥接修复、b12/b1 走查选择器、沙箱路径门、插件 json 语言词条剥离、回合时延与首屏实测、目标改口径的依据）
 - `docs/upstream-merge.zh-CN.md`：上游合并的机制与流程（合并前先读；上游地址还没有，要项目负责人给）
 - `plugins/README.md`：插件写法；`plugins/film/SPEC.md`：`film.html` 格式
