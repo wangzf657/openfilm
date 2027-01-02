@@ -600,6 +600,7 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       walk(project.path);
       return files;
     };
+    const before = await snapshot();
     await step('让智能体分割并删除后半段', async () => {
       await newConversation();
       await send('把主轨上的素材从中间分成两段，然后删掉后半段。做完就停，不要做别的。');
@@ -607,7 +608,6 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await waitFor('[data-file-changes]', 300000);
       await turnIdle(300000);
     });
-    const before = await snapshot();
     await step('点「撤销」并确认：文件退回，这一轮离开对话，消息回到输入框', async () => {
       const after = await snapshot();
       const changed = Object.keys(before).filter((f) => before[f] !== after[f]);

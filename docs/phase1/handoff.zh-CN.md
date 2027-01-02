@@ -7,14 +7,19 @@
 
 - **做的是什么**：把桌面版 OpenFilm（上游 0.5.8，`baseline` 分支 = `156f9320`）搬进普通浏览器。上游页面代码原样跑，
   换掉的只是宿主层（桌面主进程 → Web 宿主 `apps/web-host` ＋ 插件宿主 `plugins/web-host`）。
-- **现在在哪**：分支 `night-w37`，在 `night-w33` 之上（W37 一批，`git log --oneline night-w33..HEAD`）。整套能起来、
+- **现在在哪**：分支 `night-w39`，在 `night-w37` 之上（W39 一批，`git log --oneline night-w37..HEAD`）。整套能起来、
   能做片、能导出、能取走成片；智能体的回合、文件工具、看图、提问卡、确认卡、撤销都能用。
+- **最近一批（W39，2027-01-02）**：P0 立了量尺 `e2e/web-host/perf.mjs`；A HTTP 压缩＋B voices 延迟把首屏从 9.27 → **2.65 MB**（≤ 3 ✓）；
+  C 冷启动两个实验都不留（数字在 w39 日志）；D 九个面探完收口——**修掉一个真 bug**（模型断流被当成正常结束，`GuardedOpenAI`）；
+  E 评测夹具扩容（voice/标题/字幕/bgm/竖版/导出）＋提示词附注，两轮 19/20 与附注轮见 w39 日志；F reach 严格门＋普查
+  **自有 1.61%**（≤ 7 ✓）＋删 6 个真死文件；G 技能装慢失败实测 30 s 干净报错（路由测试钉住）、覆盖率基线、b10/b12 断言收紧。
+  细节全在 `docs/phase1/w39-log.zh-CN.md`。
 - **最近一批（W37）**：b8 提问卡/确认卡修好（web 桥挂起时按住回合，`bridge-web-stream.mjs`）；b12、b1 的走查选择器修正；
   沙箱放行项目内的盘符绝对路径（deepagents 的前置门）；提问中的回合刷新页面可恢复；插件 json 剥 es/ja/ko（−0.9 MB）；
   首屏改"先瘦后全"（17.5 → 9.3 MB【实测】）；对齐表逐行核对完（`docs/phase1/phase2-exit.zh-CN.md`，通过 17/替代 2/缺陷 0）；
   20 条评测复跑 **17/20**（三条败因是评测夹具与提示词对不上，见 w37 日志「C 附」）。
 - **目标口径**：2027-01-02 负责人把"提速 100 倍""砍量 90%"换成了能验证的指标（1.2）；"找 bug""打磨"保留原话，各带一份清单。
-- **还差什么**：落地计划在第 4 节（W39 起，九项，按顺序做）；做不了的都卡在第 7 节的输入——上游地址、桌面安装包、SaaS 需求。
+- **还差什么**：第 4 节的 4.9（等负责人）与 4.10（等评审）；做不了的都卡在第 7 节的输入——上游地址、桌面安装包、SaaS 需求、gitleaks。
 - **怎么接**：读 `AGENTS.md` → 按第 5 节把栈起起来、跑一遍冒烟 → 从 4.1 开始。
 
 ## 1. 改造目标与最终目的
@@ -38,11 +43,11 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 
 | 指标 | 基线 | 现在 | 目标 | 怎么量 |
 | --- | --- | --- | --- | --- |
-| 出页面地址（热启动） | 4.31 s【实测】 | 1.00 s【实测】 | 保持 ≤ 1.5 s | W36 的量法（`docs/phase1/w36-perf.zh-CN.md`） |
-| 整套就绪（Studio 可用＋Python 就绪，热态） | 没量过 | 中位 4.43 s【实测，三跑】 | 保持 ≤ 5 s | 同上，等到「Python 服务就绪」 |
-| 真冷启动（开机后第一次） | 24.0 s【实测，W36，一跑】 | 没改 | ≤ 5 s | 重启后量三跑取中位（4.4） |
-| 欢迎页首屏（线上传输） | 17.5 MB【实测，未压缩】 | 9.3 MB【实测】 | ≤ 3 MB | 带 `Accept-Encoding` 加载，按线上字节算（量尺见 4.1） |
-| 做片回合（20 条评测） | web 版 12-27 批：中位 95.5 s、输入 3,287 万 token【实测】 | 01-02 批：中位 44 s、输入 290 万【实测】 | 中位 ≤ 30 s、输入 ≤ 200 万、通过 ≥ 18/20 | `apps/agent/eval/run.py` |
+| 出页面地址（热启动） | 4.31 s【实测】 | 0.99 s【实测，perf.mjs 三跑中位】 | 保持 ≤ 1.5 s | `node e2e/web-host/perf.mjs`（W39 的量尺） |
+| 整套就绪（Studio 可用＋Python 就绪，热态） | 没量过 | 2.38 s【实测，隔离净 home】 | 保持 ≤ 5 s | 同上；W37 的 4.43 s 是脏 home 口径 |
+| 真冷启动（开机后第一次） | 24.0 s【实测，W36，一跑】 | 没改 | ≤ 5 s | 重启后 `node e2e/web-host/perf.mjs --cold` |
+| 欢迎页首屏（线上传输） | 17.5 MB【实测，未压缩】 | 2.65 MB【实测，A＋B 后】 | ≤ 3 MB ✓ | 同上，按 CDP 线上字节算 |
+| 做片回合（20 条评测） | web 版 12-27 批：中位 95.5 s、输入 3,287 万 token【实测】 | W39 两轮：19/20，中位 45-50 s、输入 token 中位 8.1-10.8 万【实测】 | 中位 ≤ 30 s ✗、输入 ≤ 200 万 ✗、通过 ≥ 18/20 ✓ | `apps/agent/eval/run.py`（夹具与两轮数字见 `docs/phase0/06-eval.zh-CN.md` W39 小节） |
 
 三处口径要说清：桌面版的回合基线没量过（缺安装包），"基线"一列是 web 版 W33 之前的批次；两批评测之间隔着 W33–W37 的修复，
 没有做隔离对照（模型同名、提示词表自 12-26 起没改过，但模型服务端的变化排除不了）；首屏在本机环回上传输不是瓶颈，
@@ -63,6 +68,10 @@ OpenFilm 不装桌面应用就能用：在本机起两个服务（Studio 与 Pyt
 Studio 10.8 MB，上游插件源码 9.3 MB，内核与 CLI 1.5 MB，聊天列与外壳 1.15 MB；本分支自己的约 2.3 MB（7%）。
 砍 90% 等于删 30 MB——把所有测试和本分支的每一行都删掉也只有 12.5 MB（37%）。183 个插件里在 web 上被滤掉的 151 个
 是纯清单、没有代码，删它们对代码量没帮助，只会增加上游合并时的冲突。已删的 755 条路径登记在 `docs/removed-paths.txt`。
+**W39 的量法**（`node scripts/code-census.mjs`：tracked 代码类文件、按 `baseline` 树逐文件判上游/自有、测试单列）：
+上游 2,692 文件 / 37.55 MB，自有 52 文件 / 0.61 MB，**自有占比 1.61%**（≤ 7% ✓）。严格门 `node scripts/reach.mjs --strict`
+exit 0——未引用但确实在跑的文件逐个带证据记在 `docs/reach-known.txt`（96+2 个），真死代码 6 个文件已删并登记
+（W39，755→761 条）。
 
 **目标 1 还能从哪里来**：四处，各带数字与做法——HTTP 压缩（4.2）、`/api/library/voices`（4.3）、冷启动（4.4）、
 回合的模型调用次数（4.6）。回合是目前量到的最大倍数：两批评测总耗时 5.7×、输入 token 11×。
@@ -117,11 +126,13 @@ Studio 10.8 MB，上游插件源码 9.3 MB，内核与 CLI 1.5 MB，聊天列与
 | 插件宿主（在上游包里） | 1 / 0 / 7 跳 | `cd packages/openfilm && node --test studio/server/plugin-host.test.mjs` |
 | desktop（外壳、协议、回合流） | 46 / 0（含 `bridge-web-stream` 8 条） | `cd apps/desktop && node --test src/*.test.mjs shell/bridge-web-protocol.test.mjs shell/bridge-web-stream.test.mjs` |
 | 公开性审计 | 0 finding | `node scripts/audit-public.mjs --no-secrets` |
-| 测试覆盖登记 | 908 个测试文件全在命令下 | `node scripts/test-cover.mjs` |
-| 删除登记 | 755 删 / 755 登记 | `node scripts/removed-check.mjs` |
-| 引用清点 | exit 0（402 个"无引用"是已知误报） | `node scripts/reach.mjs` |
+| 测试覆盖登记 | 912 个测试文件全在命令下 | `node scripts/test-cover.mjs` |
+| 删除登记 | 761 删 / 761 登记 | `node scripts/removed-check.mjs` |
+| 引用清点（严格门） | exit 0（98 个"无引用"逐个带证据在 `docs/reach-known.txt`） | `node scripts/reach.mjs --strict` |
+| 自有代码普查 | 1.61%（≤ 7%） | `node scripts/code-census.mjs` |
+| 覆盖率基线（只记数；行 / 分支 / 函数） | web-host lib 60.1/77.6/53.5；plugins/web-host 37.8/57.0/14.8；shell 99.3/90.5/97.6；scripts 90.4/95.2/84.2 | `node --test --experimental-test-coverage …`（各套件命令同上表） |
 | 冒烟 | `SMOKE OK`，退出码 0，无残留进程 | `node apps/web-host/start.mjs --smoke` |
-| 走查 | 20 行：17 过 / 2 替代 / 0 缺陷（b10、b12 替代口径） | `node apps/web-host/start.mjs --walk` |
+| 走查 | 20 行：18 过 / 2 替代 / 0 缺陷（b6 模型未装、avatar 无 TTS 为替代；b10 加了文件级撤销断言、b12 加了「对话框即该技能」断言，全过） | `node apps/web-host/start.mjs --walk` |
 
 ### 2.5 没跑的、已知红的
 
@@ -162,6 +173,9 @@ Studio 10.8 MB，上游插件源码 9.3 MB，内核与 CLI 1.5 MB，聊天列与
 
 下面九项按顺序做，**做到哪算哪，但每个提交都必须是绿的**。每项的完成门槛见第 5 节。工作量【估算】：4.1–4.4 约两个工作日，
 4.5 约两到三天，4.6 约一个工作日外加评测时间（一轮约 50 分钟、要模型配额，整批最多三轮），4.7–4.8 约一天半。
+
+**W39 收工状态**【2027-01-02】：4.1–4.5 与 4.7、4.8 全部闭合（逐项数字与证据在 `docs/phase1/w39-log.zh-CN.md`）；
+4.6 做了两轮（夹具修复轮 19/20、提示词附注轮见同文件），夹具与提示词的改动已入库；4.9 仍等负责人；4.10 未动（等评审）。
 
 ### 4.1 P0：保全基线、立量尺
 
@@ -307,7 +321,7 @@ node e2e/web-host/perf.mjs --cold          # 真冷启动：重启机器后立�
 （4.1 建成后：`node e2e/web-host/perf.mjs`，对着 1.2 的目标线）。
 
 门禁脚本：`node scripts/audit-public.mjs --no-secrets`、`node scripts/test-cover.mjs`、`node scripts/reach.mjs`、
-`node scripts/removed-check.mjs`——四个都要 exit 0（数字见 2.4）；4.7 做完后多一个 `node scripts/reach.mjs --strict`。
+`node scripts/removed-check.mjs`——四个都要 exit 0（数字见 2.4）；4.7 做完后多一个 `node scripts/reach.mjs --strict`（W39 起是门）。
 
 ## 6. 踩过的坑（按你会撞上的顺序）
 
