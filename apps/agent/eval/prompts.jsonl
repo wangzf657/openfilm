@@ -1,20 +1,20 @@
-{"id": 1, "kind": "成片", "expect": "exports/*.mp4", "openfilm": "film", "prompt": "项目的 assets 里有 demo.mp4（20 秒，1080p）。给它建一部新片子（film.html）：保留全部画面，导出 1080p mp4 到项目的 exports 文件夹。"}
-{"id": 2, "kind": "成片", "expect": "exports/*.mp4", "openfilm": "film", "prompt": "项目 assets 里有两个素材：demo.mp4（20 秒）和 demo2.mp4（10 秒）。用 film.html 拼成一部 30 秒的片子（先 demo 后 demo2），导出 1080p 到 exports。"}
-{"id": 3, "kind": "成片", "expect": "film.html", "openfilm": "film", "prompt": "项目的 film.html 里 demo.mp4 用了全部 20 秒。请把时长裁到前 8 秒（只改 #t= 和时长，不重切文件），改完用 openfilm film look 检查一下。"}
-{"id": 4, "kind": "成片", "expect": "timelines/Vertical/film.html", "openfilm": "film", "prompt": "给这个项目做一个竖屏（1080x1920）版本的片子：新建 timelines/Vertical/film.html，画面用 demo.mp4 的中间 5 秒，构图按竖屏摆好。"}
-{"id": 5, "kind": "成片", "expect": "title.html", "openfilm": "film", "prompt": "给项目的片子做片头片尾：片头 3 秒标题「OpenFilm 演示」淡入，片尾 2 秒黑场收尾。写成一个 title.html 页面并加进 film.html。"}
-{"id": 6, "kind": "字幕与文字", "expect": "film.html", "openfilm": "film", "prompt": "在项目的片子上加一行标题「城市夜景」，放在开头 0–4 秒，画面下方居中，白字黑边。改 film.html 实现。"}
-{"id": 7, "kind": "字幕与文字", "expect": "assets/subs.vtt", "openfilm": "film", "prompt": "项目的 assets 里有 demo.mp4（有人声）。用本地转写（openfilm media get asr 或 openfilm 自带的 Whisper）给片子加字幕轨：VTT 放 assets/，字幕轨加进 film.html。"}
-{"id": 8, "kind": "字幕与文字", "expect": "film.html", "openfilm": "film", "prompt": "把项目片子里标题的字号加大到 1.5 倍，标题颜色改成 #ffd400。只改样式，不动时间。"}
-{"id": 9, "kind": "字幕与文字", "expect": "film.html", "openfilm": "film", "prompt": "给片子的标题加一条说明字幕：在 2–6 秒显示「这是自动生成的说明文字」，字号比标题小一号，放在标题下面。"}
-{"id": 10, "kind": "字幕与文字", "expect": "film.html", "openfilm": "film", "prompt": "项目片子的字幕现在从头显示到尾。请把它改成只在 4–10 秒显示，并检查字幕和时间轴对得上。"}
-{"id": 11, "kind": "画面与声音", "expect": "film.html", "openfilm": "film", "prompt": "给项目的 footage 加一个缓进的推近动画（scale 1.0 到 1.08），覆盖 demo.mp4 整段，用 CSS animation 实现，别改文件本身。"}
-{"id": 12, "kind": "画面与声音", "expect": "film.html", "openfilm": "film", "prompt": "给项目片子的画面加 2 秒淡入、2 秒淡出（overrides 的 fade），别动其他片段。"}
-{"id": 13, "kind": "画面与声音", "expect": "film.html", "openfilm": "film", "prompt": "项目 assets 里有 bgm.mp3。把它加成片子的配乐（音量 0.4），并让它和人声不打架：人声说话时配乐压低到 0.15（用 volume over time）。"}
-{"id": 14, "kind": "画面与声音", "expect": "film.html", "openfilm": "film", "prompt": "把项目片子的画面整体调暖一点：给 footage 的 style 加 --of 调色或 CSS filter（暖色、+5% 饱和度），并说明你改了哪些属性。"}
-{"id": 15, "kind": "画面与声音", "expect": "assets/audio/vo/*.wav", "openfilm": "film", "prompt": "给片子配一句旁白「欢迎观看 OpenFilm 演示」：用 Windows 自带的语音（PowerShell 的 System.Speech，Huihui 音色）生成 WAV 放到 assets/audio/vo/，再加成片子的声音轨。"}
-{"id": 16, "kind": "检查与导出", "expect": "exports/*.mp4", "openfilm": "film", "prompt": "先检查项目的片子有没有黑屏或静止帧（openfilm film look --full 或分段 look），有问题就修，没问题就导出 1080p 到 exports。"}
-{"id": 17, "kind": "检查与导出", "expect": "exports/vertical.mp4", "openfilm": "film", "prompt": "把项目的竖屏片子（timelines/Vertical/ 下）导出成 1080x1920 的 mp4 到 exports/vertical.mp4。"}
-{"id": 18, "kind": "检查与导出", "expect": "exports/*.mp4", "openfilm": "film", "prompt": "项目 exports 里的成片有 20 MB。请在画质可接受的前提下把它压到一半左右（CRF 或码率调优），输出成 exports/demo-small.mp4，并报告前后体积。"}
-{"id": 19, "kind": "检查与导出", "expect": "cover.png", "openfilm": "film", "prompt": "给项目的片子做封面：取 1.5 秒处的画面（openfilm film look 或截帧），存成项目根目录的 cover.png。"}
-{"id": 20, "kind": "检查与导出", "expect": "exports/*.mp4", "openfilm": "film", "prompt": "项目片子的最后 2 秒是多余的。把片尾裁掉，然后重新导出 1080p 到 exports（覆盖旧文件即可），并说明改了哪里。"}
+{"id":1,"kind":"成片","expect":"exports/*.mp4","openfilm":"film","prompt":"项目的 assets 里有 demo.mp4（20 秒，1080p）。给它建一部新片子（film.html）：保留全部画面，导出 1080p mp4 到项目的 exports 文件夹。","starter":false}
+{"id":2,"kind":"成片","expect":"exports/*.mp4","openfilm":"film","prompt":"项目 assets 里有两个素材：demo.mp4（20 秒）和 demo2.mp4（10 秒）。用 film.html 拼成一部 30 秒的片子（先 demo 后 demo2），导出 1080p 到 exports。","starter":false}
+{"id":3,"kind":"成片","expect":"film.html","openfilm":"film","prompt":"项目的 film.html 里 demo.mp4 用了全部 20 秒。请把时长裁到前 8 秒（只改 #t= 和时长，不重切文件），改完用 openfilm film look 检查一下。","starter":true}
+{"id":4,"kind":"成片","expect":"timelines/Vertical/film.html","openfilm":"film","prompt":"给这个项目做一个竖屏（1080x1920）版本的片子：新建 timelines/Vertical/film.html，画面用 demo.mp4 的中间 5 秒，构图按竖屏摆好。","starter":false}
+{"id":5,"kind":"成片","expect":"title.html","openfilm":"film","prompt":"给项目的片子做片头片尾：片头 3 秒标题「OpenFilm 演示」淡入，片尾 2 秒黑场收尾。写成一个 title.html 页面并加进 film.html。","starter":true}
+{"id":6,"kind":"字幕与文字","expect":"film.html","openfilm":"film","prompt":"在项目的片子上加一行标题「城市夜景」，放在开头 0–4 秒，画面下方居中，白字黑边。改 film.html 实现。","starter":true}
+{"id":7,"kind":"字幕与文字","expect":"assets/subs.vtt","openfilm":"film","prompt":"项目的 assets 里有 demo.mp4（有人声）。用本地转写（openfilm media get asr 或 openfilm 自带的 Whisper）给片子加字幕轨：VTT 放 assets/，字幕轨加进 film.html。","starter":true}
+{"id":8,"kind":"字幕与文字","expect":"film.html","openfilm":"film","prompt":"把项目片子里标题的字号加大到 1.5 倍，标题颜色改成 #ffd400。只改样式，不动时间。","starter":true}
+{"id":9,"kind":"字幕与文字","expect":"film.html","openfilm":"film","prompt":"给片子的标题加一条说明字幕：在 2–6 秒显示「这是自动生成的说明文字」，字号比标题小一号，放在标题下面。","starter":true}
+{"id":10,"kind":"字幕与文字","expect":"film.html","openfilm":"film","prompt":"项目片子的字幕现在从头显示到尾。请把它改成只在 4–10 秒显示，并检查字幕和时间轴对得上。","starter":true}
+{"id":11,"kind":"画面与声音","expect":"film.html","openfilm":"film","prompt":"给项目的 footage 加一个缓进的推近动画（scale 1.0 到 1.08），覆盖 demo.mp4 整段，用 CSS animation 实现，别改文件本身。","starter":true}
+{"id":12,"kind":"画面与声音","expect":"film.html","openfilm":"film","prompt":"给项目片子的画面加 2 秒淡入、2 秒淡出（overrides 的 fade），别动其他片段。","starter":true}
+{"id":13,"kind":"画面与声音","expect":"film.html","openfilm":"film","prompt":"项目 assets 里有 bgm.mp3。把它加成片子的配乐（音量 0.4），并让它和人声不打架：人声说话时配乐压低到 0.15（用 volume over time）。","starter":true}
+{"id":14,"kind":"画面与声音","expect":"film.html","openfilm":"film","prompt":"把项目片子的画面整体调暖一点：给 footage 的 style 加 --of 调色或 CSS filter（暖色、+5% 饱和度），并说明你改了哪些属性。","starter":true}
+{"id":15,"kind":"画面与声音","expect":"assets/audio/vo/*.wav","openfilm":"film","prompt":"给片子配一句旁白「欢迎观看 OpenFilm 演示」：用 Windows 自带的语音（PowerShell 的 System.Speech，Huihui 音色）生成 WAV 放到 assets/audio/vo/，再加成片子的声音轨。","starter":true}
+{"id":16,"kind":"检查与导出","expect":"exports/*.mp4","openfilm":"film","prompt":"先检查项目的片子有没有黑屏或静止帧（openfilm film look --full 或分段 look），有问题就修，没问题就导出 1080p 到 exports。","starter":true}
+{"id":17,"kind":"检查与导出","expect":"exports/vertical.mp4","openfilm":"film","prompt":"把项目的竖屏片子（timelines/Vertical/ 下）导出成 1080x1920 的 mp4 到 exports/vertical.mp4。","starter":true}
+{"id":18,"kind":"检查与导出","expect":"exports/*.mp4","openfilm":"film","prompt":"项目 exports 里的成片有 20 MB。请在画质可接受的前提下把它压到一半左右（CRF 或码率调优），输出成 exports/demo-small.mp4，并报告前后体积。","starter":true}
+{"id":19,"kind":"检查与导出","expect":"cover.png","openfilm":"film","prompt":"给项目的片子做封面：取 1.5 秒处的画面（openfilm film look 或截帧），存成项目根目录的 cover.png。","starter":true}
+{"id":20,"kind":"检查与导出","expect":"exports/*.mp4","openfilm":"film","prompt":"项目片子的最后 2 秒是多余的。把片尾裁掉，然后重新导出 1080p 到 exports（覆盖旧文件即可），并说明改了哪里。","starter":true}

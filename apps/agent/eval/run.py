@@ -31,8 +31,13 @@ def log(*said: object) -> None:
     print(f"[eval] {said[0] if len(said) == 1 else ' '.join(str(s) for s in said)}", flush=True)
 
 
+VOICE_TEXT = "欢迎观看 OpenFilm 演示。这是第一段旁白，画面是测试用的彩条。字幕会跟着这些话走。最后一句说完了，谢谢观看。"
+
+
 def footages() -> dict[str, Path]:
-    """The demo clips, made once under .dev/eval (20 s and 10 s of 1080p)."""
+    """The demo clips, made once under .dev/eval (20 s and 10 s of 1080p). The 20 s clip carries the
+    voice the prompts assume (2027-01-02: #7 failed two batches running because the fixture had no
+    audio for the transcription it asked for) — Windows' own speech, offline."""
     out = Path(REPO, ".dev", "eval")
     out.mkdir(parents=True, exist_ok=True)
     made = {}
@@ -44,7 +49,127 @@ def footages() -> dict[str, Path]:
                             "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", "20", "-y", str(file)],
                            check=True)
         made[name] = file
+    spoken = out / "demo.mp4"
+    if not _has_audio(spoken):
+        voice = out / "voice.wav"
+        if not voice.exists():
+            script = (f"Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+                      f" $s.SelectVoice('Microsoft Huihui Desktop'); $s.SetOutputToWaveFile('{voice}'); $s.Speak('{VOICE_TEXT}'); $s.Dispose()")
+            subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True)
+        voiced = out / "demo-voiced.mp4"
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(made["demo.mp4"]), "-i", str(voice),
+                        "-c:v", "copy", "-c:a", "aac", "-shortest", "-y", str(voiced)], check=True)
+        voiced.replace(spoken)
     return made
+
+
+def _has_audio(file: Path) -> bool:
+    said = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type",
+                           "-of", "csv=p=0", str(file)], capture_output=True, text=True)
+    return "audio" in said.stdout
+
+
+FILM_PAGE = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, height=1080">
+</head>
+<body>
+<section>
+  <iframe id="title" src="title.html" at="0"></iframe>
+</section>
+<section>
+  <video id="footage" src="assets/demo.mp4"></video>
+</section>
+<section>
+  <track kind="captions" src="assets/demo.vtt" srclang="zh-CN" label="字幕">
+</section>
+</body>
+</html>
+"""
+
+TITLE_PAGE = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; }
+  body { display: flex; align-items: flex-end; justify-content: center; }
+  h1 { margin: 0 0 90px; font: bold 96px sans-serif; color: #ffffff; text-shadow: 0 2px 12px rgba(0,0,0,.7); }
+</style>
+</head>
+<body>
+<h1>OpenFilm 演示</h1>
+<script type="module">
+window.film = { frame(t) {}, duration: 20 };
+</script>
+</body>
+</html>
+"""
+
+CAPTIONS = """WEBVTT
+
+00:00.000 --> 00:05.000
+欢迎观看 OpenFilm 演示。
+
+00:05.000 --> 00:10.000
+画面是测试用的彩条，旁白跟着它走。
+
+00:10.000 --> 00:15.000
+字幕现在从头显示到尾。
+
+00:15.000 --> 00:20.000
+最后一段字幕到这里结束。
+"""
+
+VERTICAL_FILM = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, height=1920">
+</head>
+<body>
+<section>
+  <video src="../../assets/demo.mp4"></video>
+</section>
+</body>
+</html>
+"""
+
+
+def starter_assets(project_path: Path) -> None:
+    """What the starter prompts assume beyond the film itself (2027-01-02, read off the W37 batch's
+    ask-person loops: #13 spoke of a bgm.mp3 that was not there, #17 of a vertical timeline that was
+    not there, #18/#20 of an export sitting in exports/ that was not there): a quiet bed, the vertical
+    cut, and a ~20 MB export the compression prompt can halve."""
+    root = Path(project_path)
+    (root / "assets").mkdir(parents=True, exist_ok=True)
+    (root / "exports").mkdir(parents=True, exist_ok=True)
+    bgm = root / "assets" / "bgm.mp3"
+    if not bgm.exists():
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                        "-i", "sine=frequency=220:duration=20", "-af", "volume=0.15",
+                        "-c:a", "libmp3lame", "-y", str(bgm)], check=True)
+    vertical = root / "timelines" / "Vertical"
+    vertical.mkdir(parents=True, exist_ok=True)
+    (vertical / "film.html").write_text(VERTICAL_FILM, encoding="utf-8")
+    made = root / "exports" / "demo.mp4"
+    if not made.exists():
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(root / "assets" / "demo.mp4"),
+                        "-c:v", "libx264", "-b:v", "8000k", "-c:a", "aac", "-y", str(made)], check=True)
+
+
+def starter_pages(project_path: Path) -> None:
+    """What the starter prompts assume the project already has (2027-01-02: the fixture made an
+    empty project with a bare clip, and the three failures of two batches were prompts speaking of a
+    title, captions and a film that were not there; the ask-person loops of the W37 batch named the
+    rest): a film with the footage, a title page over it, a caption track from the first second to
+    the last, and the assets and outputs the prompts speak of."""
+    (Path(project_path) / "film.html").write_text(FILM_PAGE, encoding="utf-8")
+    (Path(project_path) / "title.html").write_text(TITLE_PAGE, encoding="utf-8")
+    (Path(project_path) / "assets").mkdir(parents=True, exist_ok=True)
+    (Path(project_path) / "assets" / "demo.vtt").write_text(CAPTIONS, encoding="utf-8")
 
 
 def main() -> int:
@@ -100,6 +225,9 @@ def main() -> int:
         shutil.copy(clips["demo.mp4"], Path(project["path"], "assets", "demo.mp4"))
         if "demo2.mp4" in item["prompt"]:
             shutil.copy(clips["demo2.mp4"], Path(project["path"], "assets", "demo2.mp4"))
+        if item.get("starter"):
+            starter_pages(project["path"])
+            starter_assets(project["path"])
         log(f"#{item['id']} ({item['kind']}) → {project['path']}")
 
         started = time.time()
