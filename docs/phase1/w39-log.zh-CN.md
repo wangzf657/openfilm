@@ -88,3 +88,9 @@
 - **严格门**：`node scripts/reach.mjs --strict`——未引用文件不在 reach-known.txt 即 exit 1。**exit 0**【实测】。
 - **代码量普查** `scripts/code-census.mjs`（新）：tracked 代码类文件按目录、上游/自有按 `baseline` 树逐文件分（AGENTS.md 的判定标准本身）、测试单列。【实测 2027-01-02】own 52 文件 / 0.61 MB，上游 2,692 文件 / 37.55 MB，**自有占比 1.61%**（目标 ≤ 7% ✓；交接 1.2 的 7% 是把自有 2.3 MB 对约 33 MB 的旧口径，普查按 tracked 代码类字节算，口径更严）。
 - AGENTS.md：改动规矩加第五道门与普查命令、查哪里加 reach-known.txt。
+
+## G（4.8）：打磨缺口——完成（G2 只记数）
+
+- **G1 在线装技能慢失败**：W37 的前提「页面只看到 Failed to fetch、约 60 秒被切」**在现在的代码里不复现**。实测两条失败路【实测 2027-01-02，`.dev/probe-skill-hang.mjs` 起真 Studio、注入挂起传输】：① 连接被拒——fetch-github 重试 5 次（约 10 s）→ `FetchError('Could not reach GitHub…', 502)` → 路由 503，文案就是 CLI 那句；② 连接挂起（防火墙丢包不回绝）——fetchEntry 的 30 秒空闲时钟（`FETCH_IDLE_MS`）中止下载，路由 **30.0 s** 回 `503 {"code":"not-fetched","error":"This skill could not be downloaded: No data came for 30 s."}`——页面按 code 显示人话（`lib/install-error.ts`）。当时约 60 秒的切断应是当时代码还没有这个时钟（或走查 harness 自己的 fetch 超时被记成了页面行为）。唯一剩下的真口子：传输若不理会 abort 信号，路由会永远等（真实 fetch 不会）。路由测试钉住 30 秒行为：`studio/server/skill-install-slow.test.mjs`（新，本分支自有；`setRepositoryNetwork` 注入挂起传输，PUT `/api/skills/<uid>/installed` 断言 503/not-fetched/30 s 内应答），单跑过【实测】。
+- **G2 覆盖率基线**（只记数，`node --test --experimental-test-coverage`）【实测 2027-01-02】：apps/web-host 的 lib 60.1%（分支 77.6%）/ 函数 53.5%；plugins/web-host 37.8% / 57.0% / 14.8%（它是把上游 HTTP 客户端与页面隔开的薄转发层，低是形状使然）；desktop 的 shell 99.3% / 90.5% / 97.6%；scripts 90.4% / 95.2% / 84.2%。四套全绿。数字记进交接 2.4。
+- **G3 走查 b10/b12 收紧**（`walk-mainline.mjs`）：b10 加**文件级证据**——回合前后与撤销后对项目逐文件 sha1（cache/logs/exports 不算，它们不在撤销链里），断言回合确实改了至少一个文件、撤销后每个文件都回到改前（`/chat/undo` 的快照在干活）；b12 断言货架打开的就是该技能的使用对话框（`data-scene-dialog` 的 scene id 与贴片的 `k:chat/…` 键同源、`#scene-dialog-title` 有标题、`data-scene-make` 开始按钮在）。两行仍可判「替代」，但替代口径下关键行为已被钉住。单行跑需要 b1 的前置状态，实跑验证并入 H 的全量走查。

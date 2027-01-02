@@ -14,7 +14,8 @@
  * file-change chain and what came back in `.dev/walk/net.log` (b10).
  */
 import { spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -570,9 +571,35 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
     /* the card is Studio's: the chat mode tells a turn plainly, its files left out (upstream's useShowChanges).
        Undo asks first, and the last turn's undo takes the turn out of the conversation with its message back
        in the composer; only an earlier turn's card says 已撤销 (2027-01-01: three runs read as a defect before
-       WALK_NET showed the host's chain whole and this row in the wrong mode, clicking once where it asks twice) */
+       WALK_NET showed the host's chain whole and this row in the wrong mode, clicking once where it asks twice).
+       The substitute's key behavior is on the files themselves (W39): every file of the project is hashed
+       before the turn, after it, and after the undo — the turn must have changed at least one, and the undo
+       must have put every one of them back (what /chat/undo's snapshots are for) */
     await click('[data-app-mode-option=studio]', 8000).catch(() => {});
     await freshen();
+    /* every file of the project, name → sha1 (the turn may touch film.html, .openfilm/*, anything).
+       cache/, logs/ and exports/ stay out: nothing of the undo's chain is there, and the stack writes
+       to them on its own (a cover cache, a turn log), which would read as a file not put back. */
+    const snapshot = async () => {
+      const said = await (await fetch(`${origin}/api/projects`, { headers: { 'x-studio-key': key } })).json();
+      /* the project this conversation is on: the walk's b1 leaves its id, else the page's own address has it */
+      const id = projectId || new URL(page.url()).pathname.split('/').at(-1) || '';
+      const project = (said.projects ?? said).find((p) => p.id === id);
+      if (!project?.path) throw new Error('b10 的项目不在 /api/projects 里');
+      const files = {};
+      const volatile = /(^|[\\/])(cache|logs|exports)([\\/]|$)/;
+      const walk = (at) => {
+        for (const e of readdirSync(at, { withFileTypes: true })) {
+          const full = join(at, e.name);
+          const rel = full.slice(project.path.length + 1);
+          if (volatile.test(e.isDirectory() ? `${rel}/` : rel)) continue;
+          if (e.isDirectory()) walk(full);
+          else files[join(project.path, rel)] = createHash('sha1').update(readFileSync(full)).digest('hex');
+        }
+      };
+      walk(project.path);
+      return files;
+    };
     await step('让智能体分割并删除后半段', async () => {
       await newConversation();
       await send('把主轨上的素材从中间分成两段，然后删掉后半段。做完就停，不要做别的。');
@@ -580,7 +607,11 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await waitFor('[data-file-changes]', 300000);
       await turnIdle(300000);
     });
+    const before = await snapshot();
     await step('点「撤销」并确认：文件退回，这一轮离开对话，消息回到输入框', async () => {
+      const after = await snapshot();
+      const changed = Object.keys(before).filter((f) => before[f] !== after[f]);
+      if (!changed.length) throw new Error('回合没有改动项目里的任何文件（替代口径的关键行为没发生）');
       await page.locator('[data-file-changes] button', { hasText: '撤销' }).first().click();
       const asked = page.locator('[role=alertdialog]');
       await asked.waitFor({ state: 'visible', timeout: 15000 });
@@ -590,6 +621,10 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       await page.waitForFunction(() => !document.querySelector('[data-file-changes]'), null, { timeout: 30000, polling: 500 });
       const back = await page.evaluate(() => document.querySelector('[data-prompt-editor]')?.innerText ?? '');
       if (!/分成两段/.test(back)) throw new Error(`撤销后消息没有回到输入框：${back.slice(0, 60)}`);
+      /* the files, all of them, back to what they were (undo's snapshots at work) */
+      const restored = await snapshot();
+      const left = Object.keys(before).filter((f) => restored[f] !== before[f]);
+      if (left.length) throw new Error(`撤销后这些文件没有回到改前：${left.slice(0, 3).join(' , ')}`);
     });
   });
 
@@ -617,9 +652,21 @@ export async function walk({ address, say = (text) => console.log(`[walk] ${text
       const n = await tiles.count();
       if (!n) throw new Error('技能栏里没有技能');
       await tiles.first().hover();
+      const thingKey = await tiles.first().getAttribute('data-thing');
       await click('[data-act="enlarge"]');
       await waitFor('[data-scene-dialog]', 15000);
-      mark('通过', `技能 ${n} 个可见，能打开它的使用对话框；已装技能的详情页在「我的」下，不在这条货架（替代）`);
+      /* the substitute's key behavior, said to have happened (W39): the dialog that opened is THAT
+         skill's (its scene id on the form, its title inside), and it can start from here (the make
+         button) — the shelf's cards are usable, not just visible */
+      const dialog = page.locator('[data-scene-dialog]').first();
+      const opened = await dialog.getAttribute('data-scene-dialog');
+      if (!thingKey || !thingKey.replace(/^k:chat\//, '').startsWith(opened ?? '')) {
+        throw new Error(`打开的对话框不是这个技能的：${opened} ≠ ${thingKey}`);
+      }
+      const title = (await page.locator('#scene-dialog-title').first().innerText()).trim();
+      if (!title) throw new Error('使用对话框没有标题');
+      if (!(await dialog.locator('[data-scene-make]').isVisible().catch(() => false))) throw new Error('使用对话框没有开始按钮');
+      mark('通过', `技能 ${n} 个可见；货架打开的是该技能的使用对话框（「${title}」、开始按钮在）；已装技能的详情页在「我的」下，不在这条货架（替代）`);
       await click('[data-film-close]', 4000).catch(() => page.keyboard.press('Escape'));
     });
   });
