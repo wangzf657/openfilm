@@ -44,7 +44,7 @@ import { createAutoVersions } from './auto-versions.mjs';
 import { createHistoryPreviews } from './history-previews.mjs';
 import { ownHost, servable, startPages } from './pages.mjs';
 import { transferLibraryEntries } from './library-transfer.mjs';
-import { HttpError, asking, cookie, errorText, json, readJson } from './http.mjs';
+import { HttpError, ZIPPED_MIN, asking, cookie, errorText, json, offeredEncoding, readJson, zippedBuffer } from './http.mjs';
 import { acceptWebSocket } from './websocket.mjs';
 import {
   ProjectError, createFolder, createProject, deleteFolder, deleteProject, duplicateProject, libraryRoot, listFolders, listProjects, locateProject, markOpened, moveFolder, moveLibrary,
@@ -635,15 +635,15 @@ export async function startStudio({ port = 4747, key, openBrowser = systemBrowse
       });
     }
     if (!path.startsWith('/api/')) {
-      if (path.startsWith('/assets/')) return sendEditor(res, editorDir, path);
+      if (path.startsWith('/assets/')) return sendEditor(req, res, editorDir, path);
       /* a page with the key in its address signs this browser in; one signed in without it gets it in its address */
-      if (signingIn) return sendEditor(res, editorDir, path, { 'set-cookie': signIn(signingIn) });
+      if (signingIn) return sendEditor(req, res, editorDir, path, { 'set-cookie': signIn(signingIn) });
       const session = cookieKey(req);
       if (session) {
         res.writeHead(302, { location: keyed(path + url.search, session), 'referrer-policy': 'no-referrer' });
         return res.end();
       }
-      return sendEditor(res, editorDir, path);
+      return sendEditor(req, res, editorDir, path);
     }
 
     /* what a plugin's code in the plugin host tells the project's pages (its `studio.emit`): by the plugin's own token,
@@ -3168,22 +3168,60 @@ export const runFile = () => join(studioHome(), 'run.json');
 const EDITOR_DIR = fileURLToPath(new URL('../ui/dist/', import.meta.url));
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ico': 'image/x-icon' };
 
+/* the editor's text files, compressed once and kept for the process's life (W39): its chunks are named by their
+   content, so what a build serves never changes while running. A PNG or a font is already its own best packing */
+/** @type {Map<string, { br: Buffer, gzip: Buffer }>} */
+const editorZipped = new Map();
+
+/** Whether this editor file's type is one a compression serves: text of the editor's own build. */
+const zippableType = (/** @type {string} */ type) => /^text\//.test(type);
+
 /** The editor's files: its assets as they are (named by their content, so kept for good), any other path its page. */
-function sendEditor(/** @type {Res} */ res, /** @type {string} */ dir, /** @type {string} */ path, /** @type {Record<string, string | string[]>} */ headers = {}) {
+function sendEditor(/** @type {Req} */ req, /** @type {Res} */ res, /** @type {string} */ dir, /** @type {string} */ path, /** @type {Record<string, string | string[]>} */ headers = {}) {
   const root = dir.endsWith(sep) ? dir : dir + sep;
   if (path.startsWith('/assets/')) {
     const file = normalize(join(root, path));
     if (file.startsWith(root + 'assets' + sep) && existsSync(file) && statSync(file).isFile()) {
-      res.writeHead(200, { 'content-type': TYPES[/** @type {keyof typeof TYPES} */ (extname(file))] ?? 'application/octet-stream', 'cache-control': 'public, max-age=31536000, immutable' });
-      return res.end(readFileSync(file));
+      const type = TYPES[/** @type {keyof typeof TYPES} */ (extname(file))] ?? 'application/octet-stream';
+      const raw = readFileSync(file);
+      if (zippableType(type) && raw.length >= ZIPPED_MIN) {
+        const encoding = offeredEncoding(req);
+        if (encoding) {
+          let zip = editorZipped.get(path);
+          if (!zip) editorZipped.set(path, (zip = { br: zippedBuffer(raw, 'br'), gzip: zippedBuffer(raw, 'gzip') }));
+          const bytes = zip[encoding];
+          res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', vary: 'Accept-Encoding', 'content-encoding': encoding, 'content-length': bytes.length });
+          return res.end(bytes);
+        }
+        res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable', vary: 'Accept-Encoding' });
+        return res.end(raw);
+      }
+      res.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' });
+      return res.end(raw);
     }
     res.writeHead(404).end();
     return;
   }
   const page = join(root, 'index.html');
   /* no referrer: the page's address holds the key, and a link it opens must not carry it to another site */
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', ...headers });
-  res.end(existsSync(page) ? readFileSync(page) : '<!doctype html><meta charset="utf-8"><title>OpenFilm Studio</title><p>The editor is not built: run <code>npm run build:ui</code>.</p>');
+  const head = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', ...headers };
+  /* the page itself, compressed as it goes and not kept: unlike its chunks it may be rebuilt while this process runs */
+  if (existsSync(page)) {
+    const raw = readFileSync(page);
+    if (raw.length >= ZIPPED_MIN) {
+      const encoding = offeredEncoding(req);
+      if (encoding) {
+        res.writeHead(200, { ...head, vary: 'Accept-Encoding', 'content-encoding': encoding });
+        return res.end(zippedBuffer(raw, encoding));
+      }
+      res.writeHead(200, { ...head, vary: 'Accept-Encoding' });
+      return res.end(raw);
+    }
+    res.writeHead(200, head);
+    return res.end(raw);
+  }
+  res.writeHead(200, head);
+  res.end('<!doctype html><meta charset="utf-8"><title>OpenFilm Studio</title><p>The editor is not built: run <code>npm run build:ui</code>.</p>');
 }
 
 /**

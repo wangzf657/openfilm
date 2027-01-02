@@ -1,6 +1,8 @@
 // @ts-check
 /** Small HTTP helpers for Studio's server: JSON in and out, errors as JSON. */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { Readable, pipeline } from 'node:stream';
+import { brotliCompressSync, createBrotliCompress, createGzip, constants, gzipSync } from 'node:zlib';
 
 /** @typedef {import('node:http').IncomingMessage} Req */
 /** @typedef {import('node:http').ServerResponse} Res */
@@ -21,10 +23,49 @@ export class HttpError extends Error {
  */
 export const errorText = (e) => e instanceof Error ? e.message : 'something went wrong';
 
+/** JSON and text answers under this go as they are: the encoding's own bytes would eat the saving (W39). */
+export const ZIPPED_MIN = 1 << 10;
+
+/** Brotli's own default quality (11) is a caricature of thorough on multi-MB bodies: 5 packs a fraction larger at a fraction of the time, on the threadpool or once and kept. */
+const BROTLI = { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } };
+
+/**
+ * The encoding the request offers, br first, then gzip; null when the body goes as it is. Presence, not q-values:
+ * the callers here are Studio's own pages, its CLI and the tests — whoever says a word says it because it wants it.
+ * @param {Req | undefined} req @returns {'br' | 'gzip' | null}
+ */
+export function offeredEncoding(req) {
+  const accepts = String(req?.headers['accept-encoding'] ?? '').toLowerCase();
+  return accepts.includes('br') ? 'br' : accepts.includes('gzip') ? 'gzip' : null;
+}
+
+/** A whole buffer, compressed at once (the editor's files: named by their content, so one compression each, kept). */
+export function zippedBuffer(/** @type {Buffer} */ file, /** @type {'br' | 'gzip'} */ encoding) {
+  return encoding === 'br' ? brotliCompressSync(file, BROTLI) : gzipSync(file);
+}
+
 /** @param {Res} res @param {number} status @param {unknown} body */
 export function json(res, status, body) {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(JSON.stringify(body));
+  const text = JSON.stringify(body);
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+  if (text.length >= ZIPPED_MIN) {
+    const encoding = offeredEncoding(asking.getStore()?.req);
+    /* as its bytes, streamed (a multi-MB index compressed on the event loop's own thread would hold every other
+       request behind it), so no content-length: the answer goes as chunks. An error on the way out is the
+       connection's (a page gone mid-answer), not this answer's. The answer now varies by what the asker accepts,
+       said so on every big one, compressed or not. Error answers (the catch outside `asking`) have no request in
+       the store and go as they always did */
+    if (encoding) {
+      res.writeHead(status, { ...headers, vary: 'Accept-Encoding', 'content-encoding': encoding });
+      pipeline(Readable.from([text]), encoding === 'br' ? createBrotliCompress(BROTLI) : createGzip(), res, () => {});
+      return;
+    }
+    res.writeHead(status, { ...headers, vary: 'Accept-Encoding' });
+    res.end(text);
+    return;
+  }
+  res.writeHead(status, headers);
+  res.end(text);
 }
 
 /**
