@@ -225,6 +225,97 @@ def test_the_file_tools_take_the_project_s_real_windows_path(tmp_path):
     assert read.error is None and read.file_data and "<!doctype html>" in read.file_data["content"]
 
 
+def test_names_with_spaces_and_chinese_name_the_same_file(tmp_path):
+    """The walkthrough and the evals build `demo 13` and `未命名 3`: a space or a CJK word in a name
+    must not change what a path names — through the gate, the tools and a glob (handoff 4.5 #1)."""
+    from app.sandbox import _validate_path as validate_path
+
+    for name in ("demo 13", "未命名 3"):
+        project = tmp_path / name
+        project.mkdir()
+        box = WorkspaceSandbox(str(project))
+        (project / "a b.txt").write_text("space", encoding="utf-8")
+        (project / "中文名.txt").write_text("chinese", encoding="utf-8")
+        (project / "sub folder").mkdir()
+        (project / "sub folder" / "inner.txt").write_text("inner", encoding="utf-8")
+        assert validate_path(str(project / "a b.txt")) == "/a b.txt", name
+        assert validate_path(str(project / "中文名.txt")) == "/中文名.txt", name
+        for said in (box.read("/a b.txt"), box.read(str(project / "中文名.txt")), box.read("/中文名.txt")):
+            assert said.error is None, (name, said.error)
+            assert "space" in said.file_data["content"] or "chinese" in said.file_data["content"]
+        found = box.glob("**/*.txt")
+        assert found.error is None, (name, found.error)
+        assert sorted(m["path"] for m in found.matches) == sorted(["/a b.txt", "/中文名.txt", "/sub folder/inner.txt"]), (name, found.matches)
+        wrote = box.write("/笔记 2.txt", "kept")
+        assert wrote.error is None, (name, wrote.error)
+        assert (project / "笔记 2.txt").read_text(encoding="utf-8") == "kept"
+
+
+def test_a_path_of_two_hundred_and_fifty_five_characters_names_the_same_file(tmp_path):
+    """A project beside deep folders builds long paths: one under Windows' 260 limit must survive the
+    gate and the tools. Over 260 is this machine's system-wide limit, not the sandbox's: long paths
+    are off here (a 268-character file cannot even be made, probed 2027-01-02), so no tool of any
+    program can name one — the test stops at what this disk can express."""
+    from app.sandbox import _validate_path as validate_path
+
+    project = tmp_path / "deep"
+    project.mkdir()
+    long_name = "长" * 60 + "x" * 60 + ".txt"
+    file = project / long_name
+    file.write_text("deep", encoding="utf-8")
+    assert len(str(file)) > 200 and len(str(file)) <= 260, len(str(file))
+    box = WorkspaceSandbox(str(project))
+    assert validate_path(str(file)) == "/" + long_name
+    for said in (box.read(str(file)), box.read("/" + long_name)):
+        assert said.error is None, said.error
+        assert "deep" in said.file_data["content"]
+
+
+def test_an_8_dot_3_short_name_names_the_same_file(tmp_path):
+    """A path spelled the DOS way (`AVERYL~1`): the upstream test that names one is red on this
+    machine (02-facts 18) — the file tools must take it as the same file, the gate first."""
+    import ctypes
+    from app.sandbox import _validate_path as validate_path
+
+    project = tmp_path / "a very long project folder name"
+    project.mkdir()
+    (project / "note.txt").write_text("short", encoding="utf-8")
+    short = ctypes.create_unicode_buffer(300)
+    if ctypes.windll.kernel32.GetShortPathNameW(str(project), short, 300) == 0:
+        pytest.skip("8.3 names are off on this volume")
+    assert "~" in short.value, short.value
+    box = WorkspaceSandbox(str(project))  # the service knows the project by its long name
+    assert validate_path(short.value + "\\note.txt") == "/note.txt"
+    said = box.read(short.value + "\\note.txt")
+    assert said.error is None, said.error
+    assert "short" in said.file_data["content"]
+
+
+def test_a_junction_inside_is_inside_and_one_that_leaves_is_refused(tmp_path):
+    """A junction (`mklink /J`) whose target is inside the project reads through; one that points out
+    of the project does not become a door out (the tools resolve before the containment test)."""
+    import subprocess
+    project = tmp_path / "project"
+    project.mkdir()
+    real = project / "real"
+    real.mkdir()
+    (real / "note.txt").write_text("through the door", encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "secret.txt").write_text("no", encoding="utf-8")
+    for link, target in (("door-in", real), ("door-out", elsewhere)):
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", str(project / link), str(target)], capture_output=True)
+        assert made.returncode == 0, made.stderr
+    box = WorkspaceSandbox(str(project))
+    said = box.read("/door-in/note.txt")
+    assert said.error is None, said.error
+    assert "through the door" in said.file_data["content"]
+    for said in (box.read("/door-out/secret.txt"), box.grep("secret", "/door-out")):
+        assert said.error and "outside the project" in said.error, said
+    wrote = box.write("/door-out/written.txt", "no")
+    assert wrote.error and not (elsewhere / "written.txt").exists()
+
+
 def test_stopping_one_project_leaves_another_s_command_running(tmp_path):
     """Each turn has its own sandbox; a cancel kills only that one's command tree (handoff 4.8:
     two projects at once — W37 turned the model-driven probe into this deterministic test)."""

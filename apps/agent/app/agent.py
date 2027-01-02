@@ -31,11 +31,35 @@ def thinking_of(effort: str | None, base_url: str) -> dict:
     return {"extra_body": {"thinking": {"type": "enabled" if on else "disabled"}}} if any(h in base_url for h in THINKING_BODY_ENDPOINTS) else {}
 
 
+class GuardedOpenAI(ChatOpenAI):
+    """A model whose stream can be cut without a word. Probed 2027-01-02 (the stub in
+    tests/test_model_fail.py): httpx does not validate the end of a chunked body, so a connection
+    closed mid-answer reads as a normal end of stream — the turn would complete `done ok` with half
+    an answer, W34's silent failure again, one layer down. Every chat-completion chunk of a finished
+    call carries a `finish_reason` (the last one, `stop` or `tool_calls`, with the usage); one whose
+    stream ends without any is a cut, and it is said as the error it is. All the model's HTTP
+    streaming passes through `_astream` (ainvoke aggregates through it too), so this one override
+    covers the graph's turns and `/ask` alike."""
+
+    async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+        finished = False
+        async for piece in super()._astream(messages, stop=stop, run_manager=run_manager, **kwargs):
+            # _astream hands out generation chunks: the finish_reason is on generation_info here (the
+            # callers move it into the message's response_metadata only after this generator yields it)
+            info = getattr(piece, "generation_info", None) or {}
+            said = getattr(piece, "message", piece)
+            if info.get("finish_reason") or (getattr(said, "response_metadata", None) or {}).get("finish_reason"):
+                finished = True
+            yield piece
+        if not finished:
+            raise RuntimeError("the model's stream ended without a finish_reason: cut off mid-answer")
+
+
 def ask_model(light: bool = False, effort: str | None = None):
     """The one-shot model Studio's own work uses (subtitle translation; C5): no tools, no project,
     the lightest thinking when the work is light. The endpoint is the same three values."""
     base_url = os.environ.get("MODEL_BASE_URL", "")
-    return ChatOpenAI(
+    return GuardedOpenAI(
         model=_required("MODEL"), base_url=_required("MODEL_BASE_URL"), api_key=_required("MODEL_KEY"),
         **thinking_of(effort or ("off" if light else None), base_url),
     )
@@ -54,7 +78,7 @@ def build(project: str, *, session: str | None = None, checkpointer=None, backen
     base_url = os.environ.get("MODEL_BASE_URL", "")
     # And never model.bind(): that gives a RunnableBinding, not a BaseChatModel, and deepagents
     # would parse it again as a model string.
-    model = ChatOpenAI(
+    model = GuardedOpenAI(
         model=_required("MODEL"), base_url=_required("MODEL_BASE_URL"), api_key=_required("MODEL_KEY"),
         **thinking_of(effort, base_url),
     )
