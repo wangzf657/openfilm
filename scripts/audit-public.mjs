@@ -83,6 +83,7 @@ const ALLOWED = [
   { file: 'packages/openfilm/src/page-finds.mjs', check: 'cjk', match: /^\s*\[\/(?:\(\?:\^\|\\\.\)|\^v\\\.)[^/]+\$\/, \//, why: "the names Chinese sites put behind the title of each of their pages, taken off it" },
   { file: 'apps/web-host/lib/agent-context.mjs', check: 'cjk', match: /^\s*(zh|ja|ko): '/, why: "the note that asks an agent to reply in the person's language, written in it: in English it did not work (measured)" },
   { file: 'apps/web-host/start.mjs', check: 'cjk', match: /./, why: 'the web edition\'s one command speaks to the person in Chinese, as the fork\'s user-facing words are' },
+  { file: 'e2e/web-host/perf.mjs', check: 'cjk', match: /./, why: 'the fork\'s measuring stick reads its targets and its verdict to the person in Chinese, as start.mjs does' },
 ];
 
 const matches = (pattern, value) => (pattern instanceof RegExp ? pattern.test(value) : pattern === value);
