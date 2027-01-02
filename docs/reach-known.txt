@@ -1,0 +1,120 @@
+# Reach-known (handoff 4.7): every file `scripts/reach.mjs` reports as unreached that is in fact
+# loaded at run time or by tooling, with the evidence. One path per line, a space, the reason.
+# `#` lines are none. `node scripts/reach.mjs --strict` fails on an unreached file not listed here.
+# Checked 2027-01-02 (W39): the walk's blind spots are path-built loads (workers, forks, servers
+# that readFileSync or serve modules beside a page), the workbench build's own entries, and tests
+# the runner loads by path. Nothing here is dead: the dead ones (8 files) were deleted and sit in
+# docs/removed-paths.txt instead.
+
+# ── workers and child processes, loaded by a path built at run time ──
+packages/openfilm/src/action-run.mjs forked by path: a plugin's action runs apart (src/actions.mjs:276 fileURLToPath)
+packages/openfilm/src/treat-worker.mjs a Worker by path (src/treat.mjs:274)
+packages/openfilm/src/flow.mjs imported by the path-loaded Worker (treat-worker.mjs:8)
+packages/openfilm/src/follow-worker.mjs a Worker by path (studio/server/follow.mjs:58)
+packages/openfilm/src/follow.mjs imported by the path-loaded Worker (follow-worker.mjs:4)
+packages/openfilm/src/kernel-names.mjs imported by the path-forked action runner (action-run.mjs:8) and patched into plugin scripts by path (plugin-commands.mjs:20)
+packages/openfilm/src/local-run.mjs spawned by path per model run (studio/server/providers/local.mjs:38)
+packages/openfilm/src/local-asr.mjs dynamic import from the path-spawned local-run.mjs (local-run.mjs:15)
+packages/openfilm/src/local-cutout.mjs dynamic import from the path-spawned local-run.mjs (local-run.mjs:20)
+packages/openfilm/src/page-keep.mjs the page-keeping browser script, injected by the desktop library's pages and imported by the e2e test (e2e/studio/library-desktop.test.mjs:15)
+packages/openfilm/src/page-keeper.mjs the keeper page-keep.mjs injects (page-keep.mjs:17)
+packages/openfilm/studio/server/pages-worker.mjs a Worker by path (studio/server/pages.mjs:339)
+packages/openfilm/studio/server/plugin-host-main.mjs the plugin host's process main, forked by path (plugin-host.mjs:52)
+packages/openfilm/studio/server/plugin-host-watchdog.mjs a Worker of the host main (plugin-host-main.mjs:529)
+plugins/film/server/render-worker.mjs the render process main, forked by path (render-process.mjs:15)
+plugins/film/server/project-zip-worker.mjs a Worker by path (project-zip.mjs:7)
+plugins/film/server/person-merge-worker.mjs a Worker by path (person-edits.mjs:105)
+plugins/film/server/export-folder-worker.mjs a Worker by path (export-folder.mjs:7)
+
+# ── served to the film page beside the timeline (host.mjs PAGE_MODULES, filmStart's script tag) ──
+plugins/film/lib/timeline.mjs served as __film/timeline.mjs (host.mjs filmStart: script type=module src)
+plugins/film/lib/scrub-window.mjs host.mjs:92 PAGE_MODULES (served beside the timeline)
+plugins/film/lib/mask-path.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/mask-motion.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-playback.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-surfaces.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-native.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-scene.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-stage.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-motion.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/hevc-preview-near.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/video-effects.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/video-lut.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/video-fill.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/kept-picture.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/finish.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-preview.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-cache.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-input-cache.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-worker.mjs host.mjs:92 PAGE_MODULES (the page's analysis worker)
+plugins/film/lib/vision-sam.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-analyzer.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-matting.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-face.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-find.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-refine.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-parse.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-composite.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/vision-outline.mjs host.mjs:92 PAGE_MODULES
+plugins/film/lib/overrides.mjs readFileSync'd and inlined into pages (host.mjs:80)
+plugins/film/lib/color/moving.mjs re-export shim of the kernel's, imported by the served page modules (color-motion.mjs)
+plugins/film/lib/color/page-grade.mjs re-export shim of the kernel's, imported by the served page modules
+packages/openfilm/src/color/live-worker.mjs the kernel page scripts (vision-assets.mjs `scripts`) and the served timeline's LUT worker (film/lib/timeline.mjs:2742 new Worker by URL)
+
+# ── the film library's Node facade, named by other plugins at run time ──
+plugins/film/index.mjs the plugin's main export (@openfilm/film), used by other plugins through library('film') and by e2e (e2e/src/plugin-public-names.test.mjs:21, e2e/studio/avatar.test.mjs:9)
+plugins/film/lib/drawing.mjs dynamic import from the facade (index.mjs:18 `drawing = () => import('./lib/drawing.mjs')`)
+plugins/film/server/film-pages.mjs the film's page source, resolved by name at run time and served by the pages server (server.mjs:2865 fromPlugins('pages') → pages.mjs startPages)
+plugins/film/server/bridge.js readFileSync'd and served with the pages (film-pages.mjs:21)
+plugins/film/server/stage.js readFileSync'd and served with the pages (film-pages.mjs:22)
+
+# ── the workbench build's blind spots ──
+plugins/film/ui.js the built page module (page-module.mjs builds src/index.tsx into it; Studio serves it by URL, surfaces.tsx dynamic import)
+plugins/cut/ui.js the built page module (same, cut's)
+plugins/film/lib/host.d.mts the page modules' ambient types (imported type-only from src/ and lib/)
+plugins/film/lib/look.d.mts the look convention's types (type-only)
+plugins/film/lib/shared.d.mts the shared drawing types (type-only)
+packages/openfilm/src/media-tools.d.mts types of the ./kernel/media-tools export (package.json:68; TS reads the .d.mts beside it)
+packages/openfilm/src/vision-config.d.mts types of the ./kernel/vision-config export (package.json:106)
+packages/openfilm/studio/server/providers/contract.mjs imported type-only (get.mjs:60-62 @typedef, service-manifest.mjs Verb)
+
+# ── the Studio server's own entry, spawned by path ──
+packages/openfilm/studio/server/main.mjs the CLI's Studio server, spawned by path (studio/client.mjs:16 MAIN; scripts/dev.mjs:105)
+
+# ── test and dev helpers, loaded by path or by their testing exports ──
+packages/openfilm/studio/fake-community.mjs the tests' Community (e2e/src/library-search.test.mjs:39, e2e/studio/film-library.test.mjs:12 import by relative path)
+packages/openfilm/studio/show-workbench.mjs the ./testing/show-workbench export (e2e/studio/avatar.test.mjs, e2e/studio/workspaces.test.mjs)
+packages/openfilm/studio/ui/src/lib/test-arrangements.fixture.ts imported by the workspace tests (workspace-dock.test.ts, workspace-preview.test.ts, workspaces.test.ts)
+plugins/cut/test/patches-editor.mjs imported by the cut tests (shot-keyframes, color-keyframes, graded-as-light)
+plugins/film/test/stage-of.mjs the ./testing export (@openfilm/film/testing; cut's effects-preview and stage-paste tests)
+plugins/film/test/engine/suite.mjs the engine suite runner, imported by e2e/src/engine.test.mjs:11
+plugins/film/test/engine/pages/label.js imported by env.html (the suite's report page, opened by suite.mjs:170)
+
+# ── manual benches, run by hand (no importers; docs/design names them) ──
+plugins/film/scripts/bench-cuda-compositor.mjs manual bench (docs/design/native-cuda-composition.zh-CN.md)
+plugins/film/scripts/bench-cuda-preview.mjs manual bench (docs/design/native-cuda-composition.zh-CN.md)
+plugins/film/scripts/bench-draft-export.mjs manual bench (draft export tuning)
+plugins/film/scripts/bench-export.mjs manual bench (docs/design/4k-browser-performance.zh-CN.md)
+plugins/film/scripts/bench-gpu-resident.mjs manual bench (GPU residency tuning)
+plugins/film/scripts/bench-hdr-original.mjs manual bench (HDR tone mapping)
+plugins/film/scripts/bench-hevc-index.mjs manual bench (docs/design/hevc-* documents)
+plugins/film/scripts/bench-hevc-reversals.mjs manual bench (docs/design/hevc-precise-scrub.zh-CN.md)
+plugins/film/scripts/bench-overlays.mjs manual bench (overlay rendering)
+plugins/film/scripts/bench-preview.mjs manual bench (preview frame cost)
+plugins/film/scripts/bench-timeline-clipboard.mjs manual bench (clipboard round trips)
+plugins/film/scripts/bench-timeline.mjs manual bench (timeline layout cost)
+plugins/film/scripts/bench-windows-checkpoints.mjs manual bench (Windows checkpoints)
+plugins/film/scripts/bench-windows-export.mjs manual bench (Windows export path)
+plugins/film/scripts/check-six-hdr-gpu.mjs manual HDR check (docs/design/interactive-playback.zh-CN.md)
+plugins/film/scripts/check-six-hdr-shared.mjs manual HDR check (docs/design/hevc-surface-sharing.zh-CN.md)
+plugins/film/scripts/compare-six-hdr.mjs manual HDR comparison (docs/design/hevc-*.zh-CN.md)
+plugins/film/scripts/draft-bench-frames.mjs manual bench (draft frame timing)
+plugins/film/scripts/engine-report.mjs manual report (engine capability dump)
+plugins/film/scripts/hdr-tables.mjs manual tables (HDR measurements)
+plugins/film/scripts/make-six-hdr.mjs manual fixture maker (the six HDR clips the HDR benches share)
+plugins/film/scripts/six-hdr-digest.mjs manual digest (the six HDR benches' results)
+plugins/film/scripts/verify-draft-export.mjs manual verifier (draft export output)
+plugins/cut/scripts/bench-linkage.mjs manual bench (plugins/cut/codemap.md, docs/design/editor-performance.zh-CN.md)
+plugins/cut/scripts/bench-selection.mjs manual bench (plugins/cut/codemap.md)
+plugins/film/test/bench-edit.mjs manual bench in test/ (docs/design/editor-performance.zh-CN.md)

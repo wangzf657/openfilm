@@ -86,3 +86,9 @@ docs/design/windows-838.* 3.4
 docs/design/windows-desktop-start.* 3.4
 docs/design/windows-performance.* 3.4
 docs/design/windows-studio-integration.* 3.4
+apps/desktop/chat/src/components/HomeChat.tsx 3.5
+apps/desktop/chat/src/components/dock-pane-bar.ts 3.5
+packages/openfilm/studio/ui/src/components/OtherProjectMedia.tsx 3.4
+packages/openfilm/studio/ui/src/components/chat-home/FilmDialog.tsx 3.4
+packages/openfilm/studio/ui/src/components/chat-home/SceneCard.tsx 3.4
+packages/openfilm/studio/ui/src/lib/morph.ts 3.4

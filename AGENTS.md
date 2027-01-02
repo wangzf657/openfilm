@@ -30,7 +30,7 @@
 - **改上游文件**（`baseline` 上存在的路径，或在上游目录里新抽出的文件）→ 在 `docs/web-patches.md` 加一行 W#：改了什么、为什么、哪个提交。
 - **删上游路径** → 在 `docs/removed-paths.txt` 加一行 `路径 类别`，然后 `node scripts/removed-check.mjs` 必须 exit 0。
 - **新增测试文件** → 必须落在某条 `test` 脚本的 pattern 或 `scripts/ci-quick.mjs` 的分组下，否则 `node scripts/test-cover.mjs` 判不过。
-- 删完一批还要跑 `node scripts/reach.mjs`（从各入口按 `import` 关系清点，新增未引用文件即问题；按路径在运行时加载的文件——插件页面、worker——它看不见，删前自己查）。删除前以 import 图为准，注释与类型引用不算——删掉 `connector-list.mjs` 曾让 Studio 起不来。
+- 删完一批还要跑 `node scripts/reach.mjs`（从各入口按 `import` 关系清点，新增未引用文件即问题；按路径在运行时加载的文件——插件页面、worker——删前要进 `docs/reach-known.txt` 或自己查）。删除前以 import 图为准，注释与类型引用不算——删掉 `connector-list.mjs` 曾让 Studio 起不来。第五道门：`node scripts/reach.mjs --strict`——未引用文件不在 `docs/reach-known.txt`（路径＋证据）里即 exit 1。代码量普查：`node scripts/code-census.mjs`（自有代码占比 ≤7% 的量法）。
 - 页面逻辑不复制：宿主能力只加在 `apps/desktop/shell/bridge.web.ts`（装 `window.openfilmNative` 垫片后复用 `bridge.desktop.ts`）或 `plugins/web-host/server.mjs`（路由在 `/api/plugins/web-host/…`，跑在插件宿主进程）。`apps/web-host/lib/*` 是从桌面主进程原样搬来的，尽量别动。
 - 本分支自己的代码：`apps/web-host/`、`plugins/web-host/`、`apps/agent/`、`plugins/local-tts/`、`e2e/web-host/`、`scripts/{reach,removed-check,test-cover}.mjs`、`docs/phase*`、`docs/web-patches.md`、`docs/removed-paths.txt`。
 - 增删自带插件要同步 `packages/openfilm/src/plugins.test.mjs` 的清单断言。
@@ -52,6 +52,7 @@
 - `codemap.md`（仓库根）：全部目录的代码地图索引；各目录内有自己的 `codemap.md`（职责/设计/流程/集成），深做某个目录前先读它的
 - `docs/web-patches.md`：对上游的每一处改动与理由
 - `docs/removed-paths.txt`：删除登记
+- `docs/reach-known.txt`：reach.mjs 报未引用但其实在运行的文件，逐个带证据（`--strict` 门以此为准）
 - `docs/phase0/02-facts.zh-CN.md`：环境坑、调用点、接口形状的核实结果；第 18 条是失败归类
 - `docs/phase1/w0-log.zh-CN.md`：删后总验证与本机失败分类
 - `docs/phase1/w33-log.zh-CN.md`：夜间打磨批次（W33–W35）的改动与验证口径

@@ -79,3 +79,12 @@
 2. **量尺起栈用隔离净 home（.dev/perf/），不碰真 home**。理由：不污染人的项目与库索引；跑三跑可并行可重复；整套就绪在这个口径下 2.38 s，比 W37 在脏 home 上的 4.43 s 更能代表「热态就绪」本身。可推翻：若负责人要「真实用户 home」的数字，把 OPENFILM_HOME 指回去即可，脚本不改。
 3. **端口从低位固定段（5747/5878 起）挑，不用 0 随机分配**。理由：Windows 临时端口段（49152+）会被系统分配给出站连接，探针实测随机端口在起栈的 1-2 秒窗口内被占（uvicorn bind 10048）。可推翻：若某机器低位段全被占，脚本会在 40 个候选后报错换段。
 4. **冒烟首跑 SMOKE FAILED 定为模型随机性，重跑即过**。理由：done ok、10 个工具全 completed、film look exit 0，只有成片位置与提示词约定不符；与 W37 记过的同类失败一致，栈代码零改动。可推翻：若后续冒烟反复出现同一败因，按回归查（比如 render 输出路径的 CLI 约定变了）。
+
+## F（4.7）：reach 定性与严格门——完成
+
+- **工具先修了四处盲区**（reach.mjs，本分支自有）：① plugin.json 的 `run` 值是 `文件#导出` 形状，没剥 `#` 片段导致 actions.mjs 整图不可见；② 插件页面模块源（`src/index.ts(x)`，page-module.mjs 从它构建 ui.js、Studio 按运行时 URL 加载——surfaces.tsx 的 vite-ignored 动态导入）不是入口；③ 两个 vite.config.ts（vite 按约定加载，带出 workbenches.ts 的图）不是入口；④ `@/` 别名方向写反——shell 的 `twoTrees` 插件按**导入方所在树**解析（chat 文件解析到 chat 自己的副本），reach 原来固定先 Studio UI。修完未引用清单 **402 → 98**。
+- **逐个定性**，`docs/reach-new.txt`→`docs/reach-known.txt`（96 文件＋理由＋出处行号）：worker/子进程按路径加载 16、film 页面服务链（host.mjs PAGE_MODULES/外立面/pages 服务）37、工作台构建盲区（构建产物 ui.js、类型声明、typedef 导入）8、CLI 的 server main 1、测试与开发助手 7、手工基准（docs/design 有手工运行说明）28、page-keep 两个（e2e 测试在导入——一开始误删，已恢复）。
+- **真死代码删 6 个文件**：chat 的 HomeChat.tsx、dock-pane-bar.ts（App 渲染的是 `<HomeWords />`，全仓零导入）、Studio UI 的 OtherProjectMedia.tsx、chat-home/FilmDialog.tsx、chat-home/SceneCard.tsx、lib/morph.ts（全仓零导入，注释提及不算）。登记 `docs/removed-paths.txt`（3.4/3.5），`removed-check` exit 0，typecheck 28 包全绿。
+- **严格门**：`node scripts/reach.mjs --strict`——未引用文件不在 reach-known.txt 即 exit 1。**exit 0**【实测】。
+- **代码量普查** `scripts/code-census.mjs`（新）：tracked 代码类文件按目录、上游/自有按 `baseline` 树逐文件分（AGENTS.md 的判定标准本身）、测试单列。【实测 2027-01-02】own 52 文件 / 0.61 MB，上游 2,692 文件 / 37.55 MB，**自有占比 1.61%**（目标 ≤ 7% ✓；交接 1.2 的 7% 是把自有 2.3 MB 对约 33 MB 的旧口径，普查按 tracked 代码类字节算，口径更严）。
+- AGENTS.md：改动规矩加第五道门与普查命令、查哪里加 reach-known.txt。
