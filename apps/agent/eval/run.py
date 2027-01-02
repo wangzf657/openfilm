@@ -123,6 +123,12 @@ CAPTIONS = """WEBVTT
 最后一段字幕到这里结束。
 """
 
+# the captions section inside FILM_PAGE, whole — a captions-less starter (#7) drops it
+CAPTIONS_TRACK = """<section>
+  <track kind="captions" src="assets/demo.vtt" srclang="zh-CN" label="字幕">
+</section>
+"""
+
 VERTICAL_FILM = """<!doctype html>
 <html>
 <head>
@@ -160,16 +166,21 @@ def starter_assets(project_path: Path) -> None:
                         "-c:v", "libx264", "-b:v", "8000k", "-c:a", "aac", "-y", str(made)], check=True)
 
 
-def starter_pages(project_path: Path) -> None:
+def starter_pages(project_path: Path, captions: bool = True) -> None:
     """What the starter prompts assume the project already has (2027-01-02: the fixture made an
     empty project with a bare clip, and the three failures of two batches were prompts speaking of a
     title, captions and a film that were not there; the ask-person loops of the W37 batch named the
     rest): a film with the footage, a title page over it, a caption track from the first second to
-    the last, and the assets and outputs the prompts speak of."""
-    (Path(project_path) / "film.html").write_text(FILM_PAGE, encoding="utf-8")
+    the last, and the assets and outputs the prompts speak of. A prompt whose task is to BRING the
+    captions (#7) gets the project without the track: the fixture must not answer the prompt before
+    the turn begins (2027-01-02 round one: the agent saw demo.vtt already there and ended without
+    transcribing)."""
+    page = FILM_PAGE if captions else FILM_PAGE.replace(CAPTIONS_TRACK, "")
+    (Path(project_path) / "film.html").write_text(page, encoding="utf-8")
     (Path(project_path) / "title.html").write_text(TITLE_PAGE, encoding="utf-8")
     (Path(project_path) / "assets").mkdir(parents=True, exist_ok=True)
-    (Path(project_path) / "assets" / "demo.vtt").write_text(CAPTIONS, encoding="utf-8")
+    if captions:
+        (Path(project_path) / "assets" / "demo.vtt").write_text(CAPTIONS, encoding="utf-8")
 
 
 def main() -> int:
@@ -226,7 +237,7 @@ def main() -> int:
         if "demo2.mp4" in item["prompt"]:
             shutil.copy(clips["demo2.mp4"], Path(project["path"], "assets", "demo2.mp4"))
         if item.get("starter"):
-            starter_pages(project["path"])
+            starter_pages(project["path"], captions=item["id"] != 7)
             starter_assets(project["path"])
         log(f"#{item['id']} ({item['kind']}) → {project['path']}")
 

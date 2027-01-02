@@ -21,6 +21,11 @@ a promise or a question put in words: when the next step is yours to take, take 
 work is done and in the project's folder. A real question goes through ask_person, never through plain text.
 
 The openfilm command line is on your command environment's PATH: run it exactly as the skills write it (`openfilm …`).
+
+You always start in the project's folder — act directly; don't spend a command on `pwd` or a first `ls` to
+re-orient, and list or read a file only when the step at hand needs it. A skill's text stays in this conversation
+once read: never run `openfilm skill` for a skill twice. Never re-run a command with the exact arguments already
+run here — its result is in the conversation; use it.
 """
 
 

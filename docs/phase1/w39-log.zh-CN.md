@@ -94,3 +94,33 @@
 - **G1 在线装技能慢失败**：W37 的前提「页面只看到 Failed to fetch、约 60 秒被切」**在现在的代码里不复现**。实测两条失败路【实测 2027-01-02，`.dev/probe-skill-hang.mjs` 起真 Studio、注入挂起传输】：① 连接被拒——fetch-github 重试 5 次（约 10 s）→ `FetchError('Could not reach GitHub…', 502)` → 路由 503，文案就是 CLI 那句；② 连接挂起（防火墙丢包不回绝）——fetchEntry 的 30 秒空闲时钟（`FETCH_IDLE_MS`）中止下载，路由 **30.0 s** 回 `503 {"code":"not-fetched","error":"This skill could not be downloaded: No data came for 30 s."}`——页面按 code 显示人话（`lib/install-error.ts`）。当时约 60 秒的切断应是当时代码还没有这个时钟（或走查 harness 自己的 fetch 超时被记成了页面行为）。唯一剩下的真口子：传输若不理会 abort 信号，路由会永远等（真实 fetch 不会）。路由测试钉住 30 秒行为：`studio/server/skill-install-slow.test.mjs`（新，本分支自有；`setRepositoryNetwork` 注入挂起传输，PUT `/api/skills/<uid>/installed` 断言 503/not-fetched/30 s 内应答），单跑过【实测】。
 - **G2 覆盖率基线**（只记数，`node --test --experimental-test-coverage`）【实测 2027-01-02】：apps/web-host 的 lib 60.1%（分支 77.6%）/ 函数 53.5%；plugins/web-host 37.8% / 57.0% / 14.8%（它是把上游 HTTP 客户端与页面隔开的薄转发层，低是形状使然）；desktop 的 shell 99.3% / 90.5% / 97.6%；scripts 90.4% / 95.2% / 84.2%。四套全绿。数字记进交接 2.4。
 - **G3 走查 b10/b12 收紧**（`walk-mainline.mjs`）：b10 加**文件级证据**——回合前后与撤销后对项目逐文件 sha1（cache/logs/exports 不算，它们不在撤销链里），断言回合确实改了至少一个文件、撤销后每个文件都回到改前（`/chat/undo` 的快照在干活）；b12 断言货架打开的就是该技能的使用对话框（`data-scene-dialog` 的 scene id 与贴片的 `k:chat/…` 键同源、`#scene-dialog-title` 有标题、`data-scene-make` 开始按钮在）。两行仍可判「替代」，但替代口径下关键行为已被钉住。单行跑需要 b1 的前置状态，实跑验证并入 H 的全量走查。
+
+## E（4.6）：评测夹具与回合的模型调用次数——两轮做完，门的结论如实
+
+**浪费归因**（W37 基线 20 条、253 次工具调用【实测】）：`execute` 179 次（71%），其中 `pwd; ls` ×11（每回合开场重新定向，纯浪费）、
+`openfilm skill film` 系 ×19（多数是每回合必要的一次读）、film look 同参重跑 ×2、read_file 同文件 ×2；`ask_person` ×10 次、
+其中 **5 个回合就同一缺口问了两遍**（无音轨、无 bgm.mp3、无标题页、无竖版时间线、时长写法不合意）——最大的浪费不是慢命令，
+是**提示词假设的料夹具里没有**。
+
+**E1 夹具扩容**（`eval/run.py`，提交 9e087a44）：`starter: true` 的题（除 #1/#2/#4 外全部）开题前铺好——demo.mp4 预混
+System.Speech 人声、film.html（标题 iframe＋视频＋字幕轨）、title.html、assets/bgm.mp3、timelines/Vertical/film.html（1080×1920）、
+exports/demo.mp4（导出级重编码约 15 MB）。夹具构建 2.5 s、三个起始页 film look 全 exit 0【实测】。第一轮跑出后修掉一处
+**夹具碰撞**：#7 的题面是「还没有字幕，去转写生成」，夹具预先给了 demo.vtt，模型看到已有字幕就收工（本轮唯一一败）；
+改为 `captions=item["id"] != 7`，#7 拿到没有字幕轨的项目。
+
+**E2 第一轮**（`w39-夹具修复`，夹具修复、旧提示词）【实测】：**19/20 通过**（W37 基线 17/20），中位 50 s、输入 token 中位
+107.7k、总输入 2.75M；长尾消失（基线最长 1,081 s → 本轮最长 97 s；三条失败里两条是 12 分钟门关掉的长题）。
+**E3 提示词附注**（`app/prompt.py` 的 NOTE，约 350 字符）：开局就在项目目录别再 pwd/ls、技能文本读过就在上下文里别再读
+`openfilm skill`、同参命令别重跑。
+
+**E4 第二轮**（`w39-附注`，夹具＋附注）【实测】：**19/20 通过**（同轮 #7 又败，形态不同——这次模型连环提问后
+读起了插件源码找「怎么加字幕」，单题烧了 30.6 分钟、输入 2,870 万 token，最终没产出；与 W37 记过的 #7 死循环同型，
+是模型行为不是回归——同一题第一轮 23 s 秒收工不做、这一轮无限求索，两轮行为不可复现地不同）。中位 **45 s**（第一轮 50 s，
+快 10.0%，未达 15% 时间线）、输入 token 中位 **80,632**（第一轮 107,659，**少 25.1% ≥ 15% ✓**）、通过 19 ≥ 18 ✓。
+
+**门的裁决：保留提示词附注**（token 分支达标）。附注的成本约每回合 90 token（总长 4,157 字符），换来的是中位每回合
+少 2.7 万输入 token——主要来自 `pwd; ls` 开场定向与重复读技能文本的消失。
+
+**门（保留附注的口径）**：第二轮对第一轮，中位快 ≥ 15% 或输入 token 少 ≥ 15%，且通过 ≥ 18/20——达标则留附注，否则撤。
+（目标 1 的评测口径：中位 ≤ 30 s / 输入 ≤ 200 万 / 通过 ≥ 18/20——两轮的数字与差距在下方收尾表。）
+5. **起第二套栈时，`OPENFILM_AGENT_PORT` 必须与 `OPENFILM_STUDIO_PORT` 隔开至少 2**。理由【实测，抓现行】：Studio 自己会把 pages 服务绑在 `studioPort+1`（server.mjs:2866 `port ? address.port + 1 : 0`），默认布局（4747→4748 pages、8787 agent）不撞，但换端口（5787→5788 pages）正好吃掉相邻的 agent 端口——表现为 uvicorn 10048 而监听表"没人"，实为 Node 的 pages 服务先绑。可推翻：若上游改掉 +1 推导，此条失效。
