@@ -298,6 +298,8 @@ cd apps/agent && python -m uv sync --python 3.12 && cd ../..   # Python 智能�
 node apps/web-host/start.mjs               # 起服务并打开页面；OPENFILM_NO_OPEN=1 不开浏览器
 node apps/web-host/start.mjs --smoke       # 一片冒烟（要模型密钥）
 node apps/web-host/start.mjs --walk        # 主线走查；WALK_ONLY=b1,b8,b1-out 只跑几行；WALK_NET=1 记 chat/skills 链路
+node e2e/web-host/perf.mjs                 # 量尺：热启动、整套就绪、首屏线上字节，对着 1.2 的目标线（W39 起）
+node e2e/web-host/perf.mjs --cold          # 真冷启动：重启机器后立刻跑一次，数字填进 1.2 的表（W39 起）
 ```
 
 每项完成的门槛：对应套件绿 ＋ 走查对应行复跑过 ＋ `removed-check` 仍 exit 0 ＋ 动了上游的登记 `web-patches.md`。
