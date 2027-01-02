@@ -2,7 +2,7 @@
 import * as React from 'react';
 import { fetchLibraryItem } from '@/lib/library';
 import { libraryUrl } from '@/lib/library-url';
-import { sampleUrl, useLibraryVoices } from '@/lib/library-voices';
+import { sampleUrl, readLibraryVoices, useLibraryVoicesWhen } from '@/lib/library-voices';
 import type { Thing } from './things';
 
 export interface Hearing {
@@ -14,7 +14,9 @@ export interface Hearing {
 }
 
 export function useHearing(): Hearing {
-  const voices = useLibraryVoices();
+  /* heard only when the voices are here already: the home's own mount asks for no voice list (W39) — the shelf that
+     shows voice tiles fetches them as it opens, and a hear pressed before that fetches them here */
+  const voices = useLibraryVoicesWhen();
   const samples = React.useMemo(() => new Map((voices?.voices ?? []).map((voice) => [`voice:${voice.provider}/${voice.id}`, sampleUrl(voice)])), [voices]);
   const audio = React.useRef<HTMLAudioElement | null>(null), asked = React.useRef('');
   const [now, setNow] = React.useState<Hearing['now']>(null);
@@ -27,7 +29,10 @@ export function useHearing(): Hearing {
     asked.current = thing.id;
     setNow({ id: thing.id, coming: true });
     const file = thing.id.slice('asset:'.length);
-    const got = thing.kind === 'voice' ? Promise.resolve(samples.get(thing.id) ?? null) : fetchLibraryItem(file).then((here) => (here ? libraryUrl(file) : null));
+    const got = thing.kind === 'voice'
+      ? (samples.get(thing.id) ? Promise.resolve(samples.get(thing.id) ?? null)
+        : readLibraryVoices().then((read) => read?.voices.find((voice) => `voice:${voice.provider}/${voice.id}` === thing.id) ?? null).then((voice) => (voice ? sampleUrl(voice) : null)))
+      : fetchLibraryItem(file).then((here) => (here ? libraryUrl(file) : null));
     void got.then(async (src) => {
       if (asked.current !== thing.id) return;
       if (!src) { stop(); return; }

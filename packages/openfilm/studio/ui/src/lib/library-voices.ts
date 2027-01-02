@@ -52,25 +52,35 @@ export interface LibraryVoices { version: number; providers: VoiceService[]; voi
 export interface VoiceAccess { via: string; models: string[] }
 
 let voices: LibraryVoices | null = null;
-let reading: Promise<void> | null = null;
+let reading: Promise<LibraryVoices | null> | null = null;
 const listeners = new Set<() => void>();
 
-/** The voices, once read (null before). */
-export function useLibraryVoices(): LibraryVoices | null {
-  const seen = React.useSyncExternalStore(
+/** The voices already read (null before): subscribed without fetching — the fetch belongs to the shelf or pane that
+ * shows them (the tools panel opening, the voices pane, a project's page, an @), never to a page that only hears (W39). */
+export function useLibraryVoicesWhen(): LibraryVoices | null {
+  return React.useSyncExternalStore(
     (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
     () => voices,
     () => voices,
   );
-  React.useEffect(() => {
-    if (voices) return;
-    reading ??= fetch('/api/library/voices', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null), () => null)
-      .then((body: LibraryVoices | null) => {
-        if (body && Array.isArray(body.voices)) { voices = body; for (const fn of listeners) fn(); }
-        else reading = null;
-      });
-  }, []);
+}
+
+/** The voices, read once whoever asks first (null when the read fails); the store says to everyone waiting. */
+export function readLibraryVoices(): Promise<LibraryVoices | null> {
+  reading ??= fetch('/api/library/voices', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null), () => null)
+    .then((body: LibraryVoices | null) => {
+      if (body && Array.isArray(body.voices)) { voices = body; for (const fn of listeners) fn(); return body; }
+      reading = null;
+      return null;
+    });
+  return reading;
+}
+
+/** The voices, once read (null before): the first hook to use them fetches them. */
+export function useLibraryVoices(): LibraryVoices | null {
+  const seen = useLibraryVoicesWhen();
+  React.useEffect(() => { if (!voices) void readLibraryVoices(); }, []);
   return seen;
 }
 
