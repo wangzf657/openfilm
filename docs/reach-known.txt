@@ -3,8 +3,9 @@
 # `#` lines are none. `node scripts/reach.mjs --strict` fails on an unreached file not listed here.
 # Checked 2027-01-02 (W39): the walk's blind spots are path-built loads (workers, forks, servers
 # that readFileSync or serve modules beside a page), the workbench build's own entries, and tests
-# the runner loads by path. Nothing here is dead: the dead ones (8 files) were deleted and sit in
-# docs/removed-paths.txt instead.
+# the runner loads by path. Nothing here is dead: the dead ones (6 files) were deleted and sit in
+# docs/removed-paths.txt instead. The list is the unreached set exactly: a file that gains an
+# importer leaves it (mask-path.mjs did, through clip-mask.mjs), a stale line is removed.
 
 # ── workers and child processes, loaded by a path built at run time ──
 packages/openfilm/src/action-run.mjs forked by path: a plugin's action runs apart (src/actions.mjs:276 fileURLToPath)
@@ -29,7 +30,6 @@ plugins/film/server/export-folder-worker.mjs a Worker by path (export-folder.mjs
 # ── served to the film page beside the timeline (host.mjs PAGE_MODULES, filmStart's script tag) ──
 plugins/film/lib/timeline.mjs served as __film/timeline.mjs (host.mjs filmStart: script type=module src)
 plugins/film/lib/scrub-window.mjs host.mjs:92 PAGE_MODULES (served beside the timeline)
-plugins/film/lib/mask-path.mjs host.mjs:92 PAGE_MODULES
 plugins/film/lib/mask-motion.mjs host.mjs:92 PAGE_MODULES
 plugins/film/lib/hevc-preview.mjs host.mjs:92 PAGE_MODULES
 plugins/film/lib/hevc-preview-playback.mjs host.mjs:92 PAGE_MODULES

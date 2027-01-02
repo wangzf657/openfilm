@@ -41,7 +41,7 @@
 ## 现在就红的（不是你的回归）
 
 - 上游全套在本机（Windows）有环境型失败：HDR 色调映射、临时目录 8.3 短名、`COMSPEC` 大小写、无头 Chromium 超时、并行时序偶现。先隔离单跑，再判断是不是自己引入的。
-- `pnpm check:local` 的第四段是 `gitleaks git --log-opts=HEAD …`，要先装 gitleaks（Windows：`winget install Gitleaks.Gitleaks`，或从 github.com/gitleaks/gitleaks/releases 下二进制放进 PATH；没装会直接报错，装好前用 `node scripts/audit-public.mjs --no-secrets` 先跑文案部分，W33 起为 0 finding：分支自带的中文外层文档与 `start.mjs` 的中文提示按语言政策豁免，strays 测试夹具里的虚构家目录改成了审计占位符）。
+- `pnpm check:local` 的第五段是 `gitleaks git --log-opts=HEAD …`，要先装 gitleaks（Windows：`winget install Gitleaks.Gitleaks`，或从 github.com/gitleaks/gitleaks/releases 下二进制放进 PATH；没装会直接报错，装好前用 `node scripts/audit-public.mjs --no-secrets` 先跑文案部分，W33 起为 0 finding：分支自带的中文外层文档与 `start.mjs` 的中文提示按语言政策豁免，strays 测试夹具里的虚构家目录改成了审计占位符）。审计对测试类文件是逐行剥掉字符串再查中文：夹具里的中文要一行一条、带引号，放进三引号块就会被当代码文本（W39 的评测字幕踩过）。最后一段 `check:pack` 在智能体的 Git Bash 下会红——`tar` 是 GNU tar，把 `tar -tzf C:\…` 的 `C:` 当远程主机；把 `C:\Windows\System32` 排到 PATH 前面再跑即过（W39 实测 exit 0）。
 
 ## 文档现状
 

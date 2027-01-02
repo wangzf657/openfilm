@@ -83,7 +83,8 @@
 ## F（4.7）：reach 定性与严格门——完成
 
 - **工具先修了四处盲区**（reach.mjs，本分支自有）：① plugin.json 的 `run` 值是 `文件#导出` 形状，没剥 `#` 片段导致 actions.mjs 整图不可见；② 插件页面模块源（`src/index.ts(x)`，page-module.mjs 从它构建 ui.js、Studio 按运行时 URL 加载——surfaces.tsx 的 vite-ignored 动态导入）不是入口；③ 两个 vite.config.ts（vite 按约定加载，带出 workbenches.ts 的图）不是入口；④ `@/` 别名方向写反——shell 的 `twoTrees` 插件按**导入方所在树**解析（chat 文件解析到 chat 自己的副本），reach 原来固定先 Studio UI。修完未引用清单 **402 → 98**。
-- **逐个定性**，`docs/reach-new.txt`→`docs/reach-known.txt`（96 文件＋理由＋出处行号）：worker/子进程按路径加载 16、film 页面服务链（host.mjs PAGE_MODULES/外立面/pages 服务）37、工作台构建盲区（构建产物 ui.js、类型声明、typedef 导入）8、CLI 的 server main 1、测试与开发助手 7、手工基准（docs/design 有手工运行说明）28、page-keep 两个（e2e 测试在导入——一开始误删，已恢复）。
+- **逐个定性**，写进 `docs/reach-known.txt`（98 行＝reach 报的「任何东西都不引用」全集，每行理由＋出处行号）：worker/子进程按路径加载 18（含 page-keep 两个——e2e 测试在导入，一开始误删，已恢复）、film 页面服务链 38（host.mjs PAGE_MODULES 33、外立面/pages 服务按名取用的 Node 门面 5）、工作台构建盲区（构建产物 ui.js、类型声明、typedef 导入）8、CLI 的 server main 1、测试与开发助手 7、手工基准（docs/design 有手工运行说明）26。
+- 收工后校正（2027-01-02）：reach-known 表头曾写「死文件 8 个」（实删 6 个，以 b5d8ea20 的 stat 为据）；清单曾多 1 行 `mask-path.mjs`——它被 `clip-mask.mjs:45`、`src/model.ts:56` 导入，reach 归在「只被测试引用」段，严格门不看，已删；上一条的数按清单实测重写（原写 96，与分类和对不上）。校正后 `--strict` exit 0【实测】。
 - **真死代码删 6 个文件**：chat 的 HomeChat.tsx、dock-pane-bar.ts（App 渲染的是 `<HomeWords />`，全仓零导入）、Studio UI 的 OtherProjectMedia.tsx、chat-home/FilmDialog.tsx、chat-home/SceneCard.tsx、lib/morph.ts（全仓零导入，注释提及不算）。登记 `docs/removed-paths.txt`（3.4/3.5），`removed-check` exit 0，typecheck 28 包全绿。
 - **严格门**：`node scripts/reach.mjs --strict`——未引用文件不在 reach-known.txt 即 exit 1。**exit 0**【实测】。
 - **代码量普查** `scripts/code-census.mjs`（新）：tracked 代码类文件按目录、上游/自有按 `baseline` 树逐文件分（AGENTS.md 的判定标准本身）、测试单列。【实测 2027-01-02】own 52 文件 / 0.61 MB，上游 2,692 文件 / 37.55 MB，**自有占比 1.61%**（目标 ≤ 7% ✓；交接 1.2 的 7% 是把自有 2.3 MB 对约 33 MB 的旧口径，普查按 tracked 代码类字节算，口径更严）。
@@ -124,3 +125,9 @@ exports/demo.mp4（导出级重编码约 15 MB）。夹具构建 2.5 s、三个�
 **门（保留附注的口径）**：第二轮对第一轮，中位快 ≥ 15% 或输入 token 少 ≥ 15%，且通过 ≥ 18/20——达标则留附注，否则撤。
 （目标 1 的评测口径：中位 ≤ 30 s / 输入 ≤ 200 万 / 通过 ≥ 18/20——两轮的数字与差距在下方收尾表。）
 5. **起第二套栈时，`OPENFILM_AGENT_PORT` 必须与 `OPENFILM_STUDIO_PORT` 隔开至少 2**。理由【实测，抓现行】：Studio 自己会把 pages 服务绑在 `studioPort+1`（server.mjs:2866 `port ? address.port + 1 : 0`），默认布局（4747→4748 pages、8787 agent）不撞，但换端口（5787→5788 pages）正好吃掉相邻的 agent 端口——表现为 uvicorn 10048 而监听表"没人"，实为 Node 的 pages 服务先绑。可推翻：若上游改掉 +1 推导，此条失效。
+
+## 收工后校正（2027-01-02，推送后自查）
+
+- **公开性审计曾红**：E1 把起始夹具的字幕写进 `eval/run.py` 的三引号块；`audit-public` 对 eval 这类测试文件是**逐行剥掉字符串内容再查中文**（脚本注释原话：a person's words there are the data the run is judged by），看不见跨行字符串的内部，四行中文字幕被当成代码文本——537911ad 上 `audit-public --no-secrets` **4 finding、exit 1**【实测】。交接 2.4 的「0 finding」是从 W33 沿下来的旧数，收工时没有复测，属漏检。修法不加豁免：字幕改成「一轨一行、带引号」的 `CAPTION_CUES` 再拼 VTT，拼出的字幕与原块**逐字节相同**（262 字节、4 轨）【实测】，两轮评测的夹具没变。修后 **No findings、exit 0**；`node --test scripts/*.test.mjs` 11/11。
+- **`pnpm check:local` 六段在本机的真实状态**【实测】：① `scripts/*.test.mjs` 11/11 ✓；② `pnpm typecheck` 收工时 28 包全绿（本次只动 Python 与文档，未重跑）；③ `pnpm test` 全套本机环境型红（AGENTS.md「现在就红的」，未重跑）；④ `pnpm audit:public` 0 finding ✓（修后）；⑤ gitleaks 未装、未跑；⑥ `pnpm check:pack` **exit 0**（The packages hold what they should）——但只在 System32 的 bsdtar 排在 PATH 前面时过：智能体的 Git Bash 里 `tar` 是 GNU tar，把 `tar -tzf C:\…` 的 `C:` 当远程主机（Cannot connect to C:），打包成功、列清单时才倒，是环境型红。
+- F 段 reach-known 表头与数量的校正记在该段末条。

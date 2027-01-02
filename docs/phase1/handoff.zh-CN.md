@@ -118,18 +118,19 @@ exit 0——未引用但确实在跑的文件逐个带证据记在 `docs/reach-k
 
 | 套件 | 结果 | 命令 |
 | --- | --- | --- |
-| 快测 | 2,344 过 / 0 败 / 4 跳 | `pnpm test:quick` |
+| 快测 | 2,346 过 / 0 败 / 4 跳（共 2,350） | `pnpm test:quick` |
 | 类型 | 0 败（各包 ＋ `tsc -p plugins`） | `pnpm typecheck` |
-| 智能体服务 | 26 过 / 6 跳（跳的是环境相关） | `cd apps/agent && .venv/Scripts/python -m pytest` |
+| 智能体服务 | 32 过 / 6 跳（跳的是环境相关） | `cd apps/agent && .venv/Scripts/python -m pytest` |
 | web-host 宿主库 | 86 / 0 / 3 跳 | `cd apps/web-host && node --test lib/*.test.mjs` |
 | web-host 插件 | 26 / 0 | `cd plugins/web-host && node --test --test-concurrency=1 *.test.mjs` |
 | 插件宿主（在上游包里） | 1 / 0 / 7 跳 | `cd packages/openfilm && node --test studio/server/plugin-host.test.mjs` |
 | desktop（外壳、协议、回合流） | 46 / 0（含 `bridge-web-stream` 8 条） | `cd apps/desktop && node --test src/*.test.mjs shell/bridge-web-protocol.test.mjs shell/bridge-web-stream.test.mjs` |
-| 公开性审计 | 0 finding | `node scripts/audit-public.mjs --no-secrets` |
+| 公开性审计 | 0 finding（W39 收工时实为 4——夹具字幕进了三引号块，推送后已修，见 w39 日志「收工后校正」） | `node scripts/audit-public.mjs --no-secrets` |
 | 测试覆盖登记 | 912 个测试文件全在命令下 | `node scripts/test-cover.mjs` |
 | 删除登记 | 761 删 / 761 登记 | `node scripts/removed-check.mjs` |
 | 引用清点（严格门） | exit 0（98 个"无引用"逐个带证据在 `docs/reach-known.txt`） | `node scripts/reach.mjs --strict` |
 | 自有代码普查 | 1.61%（≤ 7%） | `node scripts/code-census.mjs` |
+| 打包检查 | exit 0（The packages hold what they should；须 System32 的 bsdtar 排在 Git 的 GNU tar 前） | `pnpm check:pack` |
 | 覆盖率基线（只记数；行 / 分支 / 函数） | web-host lib 60.1/77.6/53.5；plugins/web-host 37.8/57.0/14.8；shell 99.3/90.5/97.6；scripts 90.4/95.2/84.2 | `node --test --experimental-test-coverage …`（各套件命令同上表） |
 | 冒烟 | `SMOKE OK`，退出码 0，无残留进程 | `node apps/web-host/start.mjs --smoke` |
 | 走查 | 20 行：18 过 / 2 替代 / 0 缺陷（b6 模型未装、avatar 无 TTS 为替代；b10 加了文件级撤销断言、b12 加了「对话框即该技能」断言，全过） | `node apps/web-host/start.mjs --walk` |
@@ -138,10 +139,11 @@ exit 0——未引用但确实在跑的文件逐个带证据记在 `docs/reach-k
 
 - **上游全套 `pnpm test`**（很慢）：本机有 4 条环境型失败——HDR 色调映射 2、临时目录 8.3 短名 1、`git-store` EPERM 1，
   隔离复跑也挂，与迁移无关（分类见 `docs/phase0/02-facts.zh-CN.md` 第 18 条）。先隔离单跑，再判断是不是自己引入的。
-- **`pnpm check:local`** 里的 gitleaks 要先装（本机没装）：装法写进了 `AGENTS.md`"现在就红的"（winget 或 releases 二进制）；
-  文案部分用 `audit-public --no-secrets` 先跑。
-- **评测复跑**：2027-01-02 已重跑——**17/20**【实测】（批次门槛 17/20 达标；`run.py` 自己的 0.9 线是 18/20，差 1 条）。
-  三条败因是评测夹具与提示词对不上（智能体行为合理），与 W37 改动无关、两批同型（w37 日志「C 附」）。
+- **`pnpm check:local`** 六段里本机跑不了的两处：gitleaks 要先装（本机没装），装法在 `AGENTS.md`"现在就红的"（winget 或 releases 二进制）；
+  `check:pack` 在智能体的 Git Bash 下要把 `C:\Windows\System32` 的 `tar.exe` 排到 PATH 前面（GNU tar 把 `C:\` 当远程主机）。其余四段的真实状态
+  （快测 2,346/0/4、typecheck 28 包、全套的环境型红、审计 0 finding）见 w39 日志「收工后校正」。
+- **评测**：W39 两轮都是 **19/20**【实测】（夹具修复轮、提示词附注轮；`run.py` 的 0.9 线 18 也过），数字与夹具见 `docs/phase0/06-eval.zh-CN.md` W39 小节。
+  唯一败的是 #7 本地转写：两轮各以一种极端形态失败（秒收工不做 / 读源码 30 分钟），是模型行为，不再为它改提示词；W37 的 17/20 是旧夹具的数。
 - **在线装技能**：真装不成的定因已查明——本机对 `raw.githubusercontent.com` 不通（技能内容下载全走它；api.github.com、
   github.com 都通），重试后 CLI 给出干净报错；页面在慢失败路上拿不到 JSON 错（连接先断）。代理/镜像的口子是
   `setRepositoryNetwork()`，web 宿主没设——见 w37 日志 C6。
